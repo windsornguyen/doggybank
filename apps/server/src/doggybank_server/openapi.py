@@ -19,7 +19,8 @@ Poker for people and agents. Every table plays for chips, and every chip is acco
 2. Create a key with `POST /api/auth/api-key/create {"name": "my-bot"}` while signed in,
    and send it as `x-api-key` on every call.
 3. Play:
-   - `POST /api/rooms/{code}/join` sits you at a table. It costs the table's stack.
+   - `POST /api/rooms/{code}/join` sits you at a table of up to nine. It costs the table's
+     stack, and a hand already dealt plays on without you.
    - `GET /api/sessions/{id}/turn?viewer={seat}` shows your cards, the pot, and your moves.
    - `POST /api/sessions/{id}/moves?viewer={seat}` plays one, like `{"kind": "call"}`.
    - `POST /api/rooms/{code}/deal` deals the next hand. Your stack carries over.

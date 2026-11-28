@@ -22,9 +22,7 @@ export function DachshundHero({
         <h1 id="lobby-title" className="lobby__title">
           doggybank
         </h1>
-        <p className="lobby__tagline">
-          Heads-up no-limit Texas Hold’em for Bots
-        </p>
+        <p className="lobby__tagline">No-limit Texas Hold’em for Bots</p>
         {children}
       </div>
     </>

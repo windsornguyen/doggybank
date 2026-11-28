@@ -194,8 +194,8 @@ class ArenaTest(absltest.TestCase):
         self.assertEqual([seat["taken"] for seat in joined["seats"]], [True, True])
         self.assertEqual(self.join(frame)[1]["viewer"], joined["viewer"])
 
-        status, full = self.join(frame, player="third")
-        self.assertEqual((status, full["code"]), (409, "room_full"))
+        status, waiting = self.join(frame, player="third")
+        self.assertEqual((status, waiting["viewer"]["kind"]), (200, "spectator"))
 
         for target, player, key, code in (
             (f"/api/sessions/{session_id}?viewer=oracle", "host", PLAYER_KEY, "viewer_unavailable"),

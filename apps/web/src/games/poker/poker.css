@@ -64,7 +64,7 @@
 .poker-table__opponents {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 12px;
   justify-content: center;
 }
 

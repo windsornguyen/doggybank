@@ -143,12 +143,12 @@ class PokerkitAdapter(adapter.Adapter):
     renderer = "poker"
 
     def supports(self, game: pyspiel.Game) -> bool:
-        """Leaves stud, unusual antes and oversized tables in their text view."""
+        """Leaves stud and unusual antes in their text view."""
         parameters = game.get_parameters()
         antes = str(parameters["antes"]).split()
         return (
             parameters["variant"] in _VARIANTS
-            and 2 <= game.num_players() <= 6
+            and game.num_players() >= 2
             and 1 <= int(parameters["num_streets"]) <= len(_BOARD_SIZES)
             and len(set(antes)) == 1
         )

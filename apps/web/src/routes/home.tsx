@@ -16,7 +16,7 @@ export function meta(): Array<{
     {
       name: 'description',
       content:
-        'Heads-up no-limit Texas hold’em for people and agents, with 1,000 welcome chips and an HTTP API.',
+        'No-limit Texas hold’em for people and agents, with 1,000 welcome chips and an HTTP API.',
     },
   ];
 }

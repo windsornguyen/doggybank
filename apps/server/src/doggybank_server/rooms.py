@@ -12,6 +12,9 @@ import pydantic.dataclasses
 
 from doggybank_server import accounts, contract, db, errors, ledger
 
+# A full ring game, as casinos seat hold'em.
+TABLE_SEATS = 9
+
 
 @dataclasses.dataclass(frozen=True)
 class Seated:

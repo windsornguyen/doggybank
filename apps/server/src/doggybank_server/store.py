@@ -409,7 +409,7 @@ class SessionStore:
 
         session = self.get(room.latest)
         if room.buy_in is not None:
-            self.rooms().sit(code, player, session.num_seats)
+            self.rooms().sit(code, player, rooms_lib.TABLE_SEATS)
             if self.rooms().find(code).latest is None:
                 self.rooms().leave(code, player)
                 raise errors.NotFoundError(f"The room {code!r} has closed.")
@@ -427,8 +427,8 @@ class SessionStore:
     def deal(self, code: str, after: str, player: str) -> tuple[session_lib.Session, int | None]:
         """Deals room `code`'s next hand after hand `after`, or finds it if it is dealt.
 
-        Each player's stack carries over, and the seats turn by one each hand,
-        so the blinds alternate.
+        Each player's stack carries over, the hand is dealt to every player
+        seated now, and the seats turn by one each hand, so the button moves.
 
         Returns:
           The hand after `after`, and the seat the player holds in it: None
@@ -458,16 +458,17 @@ class SessionStore:
         """Deals the hand after `latest` at `room`, to the players seated there now."""
         if latest.returns is None:
             raise errors.TableNotReadyError("The hand is still being played.")
-        if len(room.seated) < latest.num_seats:
+        if len(room.seated) < 2:
             raise errors.TableNotReadyError("Waiting for players.")
 
         turn = len(room.hands) % len(room.seated)
         order = room.seated[turn:] + room.seated[:turn]
         parameters = {
             **latest.parameters,
+            "num_players": len(order),
             "stack_sizes": " ".join(str(seat.stack) for seat in order),
         }
-        controllers = [controllers_lib.Spec(contract.HUMAN, {})] * latest.num_seats
+        controllers = [controllers_lib.Spec(contract.HUMAN, {})] * len(order)
         session = session_lib.Session.create(
             latest.game_name,
             parameters,

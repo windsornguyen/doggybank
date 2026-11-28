@@ -121,6 +121,36 @@ class RoomsTest(absltest.TestCase):
         self.assertEqual(self.room(self.guest, code)["seat"], 0)
         self.assert_chips_kept(code)
 
+    def test_a_player_who_sits_mid_hand_is_dealt_into_the_next(self) -> None:
+        code, first = self.open_room()
+        third = self.cluster.add_account("third@test.poker.invalid", "test")
+        status, joined = self.call(third, "POST", f"/api/rooms/{code}/join", {})
+        self.assertEqual((status, joined["viewer"]["kind"]), (200, "spectator"))
+        self.assert_chips_kept(code)
+
+        self.move(self.guest, first, 1, "fold")
+        status, dealt = self.call(third, "POST", f"/api/rooms/{code}/deal", {"after": first})
+        self.assertEqual(status, 200, dealt)
+        self.assertEqual(dealt["session"]["num_seats"], 3)
+        self.assertEqual(
+            sorted(dealt["session"]["parameters"]["stack_sizes"].split()),
+            sorted(str(stack) for stack in (BUY_IN + 1, BUY_IN - 1, BUY_IN)),
+        )
+        self.assert_chips_kept(code)
+
+    def test_a_table_seats_nine(self) -> None:
+        code, _ = self.open_room()
+        for index in range(7):
+            player = self.cluster.add_account(f"filler-{index}@test.poker.invalid", "test")
+            status, joined = self.call(player, "POST", f"/api/rooms/{code}/join", {})
+            self.assertEqual(status, 200, joined)
+
+        tenth = self.cluster.add_account("tenth@test.poker.invalid", "test")
+        status, refused = self.call(tenth, "POST", f"/api/rooms/{code}/join", {})
+        self.assertEqual((status, refused["code"]), (409, "room_full"))
+        self.assertEqual(len(self.room(self.host, code)["stacks"]), 9)
+        self.assert_chips_kept(code)
+
     def test_a_hand_for_chips_is_never_rewound_or_rearranged(self) -> None:
         _, hand = self.open_room()
         self.move(self.guest, hand, 1, "call")
