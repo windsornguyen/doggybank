@@ -72,7 +72,7 @@ def dump_ply(session_id: str, index: int, ply: plies.Ply) -> tuple[object, ...]:
 
 
 class Database:
-    """One connection, shared by the server's request threads."""
+    """The connections the server's request threads share: one for its work, one for names."""
 
     def __init__(self, url: str) -> None:
         self.url = url
