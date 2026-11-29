@@ -288,6 +288,37 @@ def get_room(arena: ArenaDep, code: str, player: Player) -> rooms_lib.RoomView:
     return room_view(arena, arena.sessions.rooms().find(code.upper()), player)
 
 
+@router.get("/rooms/{code}/events", include_in_schema=False)
+def watch_room(arena: ArenaDep, code: str, player: Player) -> EventSourceResponse:
+    """Streams the room as the player sees it, after every change, as Server-Sent Events."""
+    code = code.upper()
+    # An unknown code is refused before the stream opens.
+    arena.sessions.rooms().find(code)
+    return EventSourceResponse(in_threads(room_events(arena, code, player)), ping=0)
+
+
+def room_events(arena: Arena, code: str, player: str) -> Iterator[ServerSentEvent]:
+    """The room now, then after every change.
+
+    A room unchanged for `timeouts.STREAM_IDLE_SECONDS` ends its streams with an
+    `idle` event.
+    """
+    watch = arena.sessions.room_watch
+    # Read before the view, so no change falls between them.
+    version = watch.version(code)
+    changed_at = time.monotonic()
+    while True:
+        view = room_view(arena, arena.sessions.rooms().find(code), player)
+        data = json.dumps(contract.to_json(view), allow_nan=False, separators=(",", ":"))
+        yield ServerSentEvent(data=data)
+        while (latest := watch.wait(code, version, KEEPALIVE_SECONDS)) == version:
+            if time.monotonic() - changed_at >= timeouts.STREAM_IDLE_SECONDS:
+                yield ServerSentEvent(event="idle", data="")
+                return
+            yield ServerSentEvent(comment="keepalive")
+        version, changed_at = latest, time.monotonic()
+
+
 @router.post("/rooms/{code}/join", summary="Sit at a table by its code")
 def join_room(arena: ArenaDep, code: str, player: Player) -> frame_lib.Frame:
     """Sits the player at a room by its code, and answers with their view of its hand."""

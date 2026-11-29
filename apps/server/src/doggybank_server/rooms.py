@@ -7,6 +7,7 @@ the room's account always holds exactly the sum of its stacks.
 """
 
 import dataclasses
+import threading
 
 import pydantic.dataclasses
 
@@ -71,6 +72,31 @@ class RoomView:
     stacks: tuple[int, ...]
 
 
+class Watch:
+    """A version per room code, raised on every change to the room, for streams to wait on."""
+
+    def __init__(self) -> None:
+        self._changed = threading.Condition()
+        self._versions: dict[str, int] = {}
+
+    def bump(self, code: str) -> None:
+        """Marks room `code` changed and wakes its streams."""
+        with self._changed:
+            self._versions[code] = self._versions.get(code, 0) + 1
+            self._changed.notify_all()
+
+    def version(self, code: str) -> int:
+        """Room `code`'s current version."""
+        with self._changed:
+            return self._versions.get(code, 0)
+
+    def wait(self, code: str, version: int, timeout: float) -> int:
+        """Waits up to `timeout` seconds for room `code` to pass `version`, then returns it."""
+        with self._changed:
+            self._changed.wait_for(lambda: self._versions.get(code, 0) != version, timeout)
+            return self._versions.get(code, 0)
+
+
 class Rooms:
     """The rooms in the database the sessions are kept in."""
 
@@ -94,6 +120,11 @@ class Rooms:
                     (ledger.room_account(code),),
                 )
                 self.buy_in(code, founder, buy_in, seats)
+
+    def changed(self, code: str) -> None:
+        """Wakes room `code`'s streams, for a change made outside a `Rooms` transaction."""
+        with self.database.lock:
+            self.database.notify_room(code)
 
     def find(self, code: str) -> Room:
         """The room with code `code`.

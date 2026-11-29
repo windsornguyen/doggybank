@@ -58,6 +58,7 @@ class Snapshot:
 BOT_OUTPUT = pydantic.TypeAdapter(contract.BotOutput)
 PARAMETERS = pydantic.TypeAdapter(dict[str, contract.ParameterValue])
 HAND_CHANNEL = "poker_hand"
+ROOM_CHANNEL = "poker_room"
 
 
 def dump_ply(session_id: str, index: int, ply: plies.Ply) -> tuple[object, ...]:
@@ -79,17 +80,27 @@ class Database:
         self.lock = threading.Lock()
         self.listeners: list[psycopg.Connection] = []
 
-    def listen(self, on_hand: Callable[[str], None]) -> None:
-        """Opens one LISTEN connection and calls `on_hand` when another process updates a hand."""
+    def listen(self, on_hand: Callable[[str], None], on_room: Callable[[str], None]) -> None:
+        """Opens one LISTEN connection for hands and rooms.
+
+        Calls `on_hand` with a hand's id when another process updates it, and
+        `on_room` with a room's code when any process, this one included,
+        changes who sits there, their stacks or its latest hand.
+        """
         listener = psycopg.connect(self.url, autocommit=True)
         listener.execute(f"listen {HAND_CHANNEL}")
+        listener.execute(f"listen {ROOM_CHANNEL}")
         self.listeners.append(listener)
         own_pid = self.connection.info.backend_pid
 
         def watch() -> None:
             try:
                 for notice in listener.notifies():
-                    if notice.pid != own_pid:
+                    # The room watch is only in memory, so this process learns of its own
+                    # room changes here too.
+                    if notice.channel == ROOM_CHANNEL:
+                        on_room(notice.payload)
+                    elif notice.pid != own_pid:
                         on_hand(notice.payload)
             except psycopg.OperationalError, psycopg.InterfaceError:
                 if listener.closed:
@@ -103,6 +114,10 @@ class Database:
     def notify(self, session_id: str) -> None:
         """Queues a wakeup on `HAND_CHANNEL` for delivery once the transaction commits."""
         self.connection.execute("select pg_notify(%s, %s)", (HAND_CHANNEL, session_id))
+
+    def notify_room(self, code: str) -> None:
+        """Queues a wakeup on `ROOM_CHANNEL` for delivery once the transaction commits."""
+        self.connection.execute("select pg_notify(%s, %s)", (ROOM_CHANNEL, code))
 
     def close(self) -> None:
         """Closes every connection this database opened."""
@@ -170,6 +185,7 @@ class Database:
                 )
             if after is not None:
                 self.notify(after)
+                self.notify_room(stored.code)
             return stored.id
 
     def lock_session(
@@ -313,6 +329,11 @@ class Database:
             " where x.id = %s and r.code = x.code and r.stack = 0",
             (session_id,),
         )
+        row = self.connection.execute(
+            "select code from poker.session where id = %s", (session_id,)
+        ).fetchone()
+        if row is not None and row[0] is not None:
+            self.notify_room(row[0])
 
     def snapshot(self, session_id: str) -> Snapshot | None:
         """Returns the mutable fields of `session_id`, or None if there is none."""

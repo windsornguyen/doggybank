@@ -310,6 +310,42 @@ class StoresTest(absltest.TestCase):
             succeeded = next(frames)
             self.assertEqual(succeeded["session"]["next"], dealt["session"]["id"])
 
+    def test_room_stream_on_one_server_sees_seats_from_another(self) -> None:
+        """A room stream wakes on every sit, settle and leave, whichever server made it."""
+        status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)
+        self.assertEqual(status, 200, created)
+        code = created["session"]["code"]
+        hand = created["session"]["id"]
+
+        headers = {api.PLAYER_HEADER: api.signed_player(self.host, harness.PLAYER_KEY)}
+        target = f"{self.servers[0].url.rstrip('/')}/api/rooms/{code}/events"
+        with (
+            httpx.Client(timeout=5.0) as client,
+            client.stream("GET", target, headers=headers) as stream,
+        ):
+            self.assertEqual(stream.status_code, 200)
+            views = sse_frames(stream.iter_lines())
+            self.assertEqual(len(next(views)["stacks"]), 1)
+
+            self.assertEqual(
+                self.call(1, self.guest, "POST", f"/api/rooms/{code}/join", {})[0], 200
+            )
+            seated = next(views)["stacks"]
+            self.assertEqual(len(seated), 2)
+
+            status, _ = self.call(
+                1, self.guest, "POST", f"/api/sessions/{hand}/moves?viewer=1", {"kind": "fold"}
+            )
+            self.assertEqual(status, 200)
+            settled = next(views)["stacks"]
+            self.assertEqual(sum(settled), sum(seated))
+            self.assertGreater(settled[0], seated[0])
+
+            self.assertEqual(
+                self.call(1, self.guest, "POST", f"/api/rooms/{code}/leave", {})[0], 200
+            )
+            self.assertEqual(len(next(views)["stacks"]), 1)
+
     def test_two_turn_clocks_firing_together_act_only_once(self) -> None:
         status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)
         self.assertEqual(status, 200, created)

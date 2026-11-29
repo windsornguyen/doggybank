@@ -217,8 +217,9 @@ class SessionStore:
         self._dealing = threading.Lock()
         self.turns = timeouts.TurnClock()
         self.hands = timeouts.HandClock(self.expire)
+        self.room_watch = rooms_lib.Watch()
         if self.journal is not None:
-            self.journal.database.listen(self.on_notice)
+            self.journal.database.listen(self.on_notice, self.room_watch.bump)
 
     def on_notice(self, session_id: str) -> None:
         """Reloads a held session when another process commits a change to it."""
@@ -422,6 +423,7 @@ class SessionStore:
             raise errors.NotFoundError(f"The room {code!r} has closed.") from None
         if seat is None and room.buy_in is None:
             raise errors.RoomFullError("Every seat at this table is taken.")
+        self.rooms().changed(code)
         return session, seat
 
     def deal(self, code: str, after: str, player: str) -> tuple[session_lib.Session, int | None]:
@@ -505,6 +507,7 @@ class SessionStore:
                     self.delete(latest.id)
 
             self.rooms().leave(code, player)
+            self.rooms().changed(code)
             return self.rooms().find(code)
 
     def rooms(self) -> rooms_lib.Rooms:
