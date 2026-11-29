@@ -5,7 +5,8 @@
 
 - **verify** runs `pnpm check` on every push and pull request.
 - **deploy** runs on `main` only, in the `Production` environment. It deploys the
-  Machine, then the site, then the docs, then smokes all three and plays two bot hands.
+  Machine, then the site, then the docs, then smokes all three and plays two hands with
+  three bots at one table.
 
 ## Production secrets
 
