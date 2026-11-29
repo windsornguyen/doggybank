@@ -189,6 +189,7 @@ class Rooms:
             raise errors.RoomFullError("Every seat at this table is taken.")
 
         ledger.open_account(connection, player)
+        ledger.cover(connection, player, amount)
         ledger.transfer(connection, player, ledger.room_account(code), amount, ledger.Reason.BUY_IN)
         connection.execute(
             "insert into poker.room_seat (code, player, stack) values (%s, %s, %s)",
