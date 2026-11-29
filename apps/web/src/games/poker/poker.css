@@ -211,6 +211,19 @@
   right: 8px;
 }
 
+/* A number's name, set small and muted before it: "Stack 179". */
+.poker-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.poker-betbox__amount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Board and pot. */
 .poker-board {
   display: grid;

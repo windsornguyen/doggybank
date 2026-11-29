@@ -227,10 +227,32 @@ function HoleCards({
   );
 }
 
-/** The seat's line under its stack: folded, its best hand, or what it won. */
+/**
+ * A number with its one- or two-word name before it ("Stack 179", "Pot 63"),
+ * so a reader new to poker knows which count each number is.
+ */
+export function LabeledChips({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: number;
+}): JSX.Element {
+  return (
+    <>
+      <span className="poker-label">{label}</span> {formatChips(value)}
+    </>
+  );
+}
+
+/**
+ * The seat's line under its stack: folded, its best hand, or what it won or
+ * lost this hand ("Won 18", "Lost 18").
+ */
 function seatNote(seat: PokerSeat): string | undefined {
   if (typeof seat.returnValue === 'number' && seat.returnValue !== 0) {
-    return formatSignedChips(seat.returnValue);
+    const verb = seat.returnValue > 0 ? 'Won' : 'Lost';
+    return `${verb} ${formatChips(Math.abs(seat.returnValue))}`;
   }
   return seat.hasFolded ? 'Folded' : seat.bestHand;
 }
@@ -261,19 +283,27 @@ export function SeatView(props: SeatViewProps): JSX.Element {
         <span className="poker-seat__name">
           {isViewer ? 'You' : seat.name}
           {seat.isDealer && (
-            <span className="poker-seat__dealer" aria-label="Dealer">
+            <span
+              className="poker-seat__dealer"
+              aria-label="Dealer"
+              title="Dealer"
+            >
               D
             </span>
           )}
         </span>
-        <span className="poker-seat__stack">{formatChips(shown.stack)}</span>
+        <span className="poker-seat__stack">
+          <LabeledChips label="Stack" value={shown.stack} />
+        </span>
         {!isViewer && note !== undefined && (
           <span className="poker-seat__note">{note}</span>
         )}
       </div>
       {!isViewer && showsCards && <HoleCards {...props} />}
       {shown.bet > 0 && (
-        <span className="poker-seat__bet">{formatChips(shown.bet)}</span>
+        <span className="poker-seat__bet">
+          <LabeledChips label="Bet" value={shown.bet} />
+        </span>
       )}
     </div>
   );

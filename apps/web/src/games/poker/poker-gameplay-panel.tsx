@@ -39,8 +39,8 @@ import {
 import {
   CardView,
   ChipFlightView,
+  LabeledChips,
   SeatView,
-  formatChips,
   terminalSummary,
   winningCards,
 } from './poker-table-parts.tsx';
@@ -187,7 +187,7 @@ function Table({
           slots={slots}
         />
         <div className="poker-pot" ref={potRef} aria-label="Pot">
-          {formatChips(shown.pot)}
+          <LabeledChips label="Pot" value={shown.pot} />
         </div>
       </div>
       {actions}
