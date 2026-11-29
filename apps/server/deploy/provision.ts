@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
+import {build} from 'rolldown';
 import * as z from 'zod';
 import type {Port} from 'dedalus/resources/machines/index';
 import {
@@ -16,6 +17,8 @@ const SETUP_TIMEOUT_MS = 1_800_000;
 const UPLOAD_TIMEOUT_MS = 120_000;
 const CHUNK_BYTES = 256 * 1024;
 const ARCHIVE_MAX_BYTES = 64 * 1024 * 1024;
+const AUTH_DIST = 'apps/auth/dist';
+const AUTH_ENTRIES = ['server', 'migrate'];
 
 const Action = z.enum(['create', 'deploy', 'retire', 'rollback']);
 const CreateEnv = z.object({
@@ -60,14 +63,47 @@ async function checkedRun(
   return output.stdout?.trim() ?? '';
 }
 
+/**
+ * Bundles sign-in, so the Machine runs it without installing the workspace's packages.
+ * Returns every file written: the entry points and the chunks they share.
+ */
+async function bundleAuth(): Promise<string[]> {
+  const {output} = await build({
+    input: Object.fromEntries(
+      AUTH_ENTRIES.map(entry => [entry, `apps/auth/${entry}.ts`]),
+    ),
+    platform: 'node',
+    // pg loads pg-native only when asked to, and it is not installed.
+    external: ['pg-native'],
+    logLevel: 'warn',
+    output: {
+      dir: AUTH_DIST,
+      format: 'esm',
+      entryFileNames: '[name].mjs',
+      minify: true,
+    },
+  });
+  return output.map(file => `${AUTH_DIST}/${file.fileName}`);
+}
+
 async function uploadArchive(
   machineId: string,
   commit: string,
 ): Promise<string> {
   const remotePath = `/tmp/doggybank-${commit}.tar.gz`;
-  const archive = execFileSync('git', ['archive', '--format=tar.gz', commit], {
-    maxBuffer: ARCHIVE_MAX_BYTES,
-  });
+  const bundles = await bundleAuth();
+  const archive = execFileSync(
+    'git',
+    [
+      'archive',
+      '--format=tar.gz',
+      `--prefix=${AUTH_DIST}/`,
+      ...bundles.map(bundle => `--add-file=${bundle}`),
+      '--prefix=',
+      commit,
+    ],
+    {maxBuffer: ARCHIVE_MAX_BYTES},
+  );
   await checkedRun(machineId, ['rm', '-f', remotePath], '', UPLOAD_TIMEOUT_MS);
   for (let offset = 0; offset < archive.length; offset += CHUNK_BYTES) {
     const chunk = archive

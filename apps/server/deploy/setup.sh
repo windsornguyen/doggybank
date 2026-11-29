@@ -20,7 +20,6 @@ shift
 readonly PG_MAJOR=19
 readonly NODE_VERSION=v26.13.1
 readonly UV_VERSION=0.12.1
-readonly PNPM_VERSION=10.30.3
 readonly GO_VERSION=1.27.4
 readonly GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 readonly KAMAL_PROXY_VERSION=v0.10.3
@@ -33,6 +32,7 @@ readonly DRAIN_TIMEOUT=10s
 readonly APP_USER=doggybank
 readonly APP_DIR=/opt/doggybank
 readonly RELEASES_DIR=$APP_DIR/releases
+readonly VENVS_DIR=$APP_DIR/venvs
 readonly ETC_DIR=/etc/doggybank
 readonly ENV_FILE=$ETC_DIR/db.env
 readonly AUTH_ENV_FILE=$ETC_DIR/auth.env
@@ -89,6 +89,56 @@ switch_to() {
     --health-check-path /readyz --drain-timeout "$DRAIN_TIMEOUT"
 }
 
+# Write the units each color runs under. Deploys rewrite them, so a release that changes
+# how it starts reaches a Machine installed before it.
+write_units() {
+  # One game server and one sign-in service per color, each ready when it says so.
+  cat >/etc/systemd/system/doggybank@.service <<UNIT
+[Unit]
+Description=Doggybank (%i)
+Requires=postgresql@$PG_MAJOR-main.service
+After=network-online.target postgresql@$PG_MAJOR-main.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+User=$APP_USER
+WorkingDirectory=$ETC_DIR/%i.release
+EnvironmentFile=$ENV_FILE
+EnvironmentFile=$GAME_ENV_FILE
+EnvironmentFile=$ETC_DIR/%i.env
+EnvironmentFile=$HOSTS_ENV_FILE
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=$ETC_DIR/%i.release/apps/server/src:$ETC_DIR/%i.release/packages/python/engine/src
+ExecStart=$ETC_DIR/%i.release/.venv/bin/python -m doggybank_server --host 127.0.0.1 --port \$GAME_PORT \$ALLOW_HOSTS
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  cat >/etc/systemd/system/doggybank-auth@.service <<UNIT
+[Unit]
+Description=Doggybank sign-in (%i)
+Requires=postgresql@$PG_MAJOR-main.service
+After=network-online.target postgresql@$PG_MAJOR-main.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+User=$APP_USER
+WorkingDirectory=$ETC_DIR/%i.release/apps/auth
+EnvironmentFile=$ENV_FILE
+EnvironmentFile=$AUTH_ENV_FILE
+EnvironmentFile=$SITE_ENV_FILE
+EnvironmentFile=$ETC_DIR/%i.env
+ExecStart=/opt/node/bin/node --import $AUTH_LISTEN_SCRIPT dist/server.mjs
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
 # Install Postgres, the tools, the secrets and the units on a new Machine.
 install_machine() {
   # A second install would replace the secrets every session and signature depends on.
@@ -133,12 +183,10 @@ CREATE ROLE doggybank LOGIN PASSWORD '$db_password';
 CREATE DATABASE doggybank OWNER doggybank;
 SQL
 
-  # uv and Node run releases, and pnpm installs their packages. Go builds kamal-proxy.
+  # uv builds each release's Python environment and Node runs sign-in. Go builds kamal-proxy.
   curl -LsSf "https://astral.sh/uv/$UV_VERSION/install.sh" | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh >/dev/null
   install -d /opt/node
   curl -fsSL "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.xz" | tar -xJ -C /opt/node --strip-components=1
-  # npm starts with `#!/usr/bin/env node`, so node must be on the path.
-  PATH="/opt/node/bin:$PATH" npm install -g --silent "pnpm@$PNPM_VERSION"
   local go_tmp
   go_tmp=$(mktemp -d)
   curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz" -o "$go_tmp/go.tar.gz"
@@ -158,7 +206,7 @@ SQL
   echo 'HTTP_PORT=8787' >"$ETC_DIR/proxy-game.env"
   echo 'HTTP_PORT=8788' >"$ETC_DIR/proxy-auth.env"
 
-  # Bind apps/auth/server.ts to its color's loopback port without changing apps/auth.
+  # Bind the sign-in server to its color's loopback port without changing apps/auth.
   cat >"$AUTH_LISTEN_SCRIPT" <<'MJS'
 import net from 'node:net';
 
@@ -168,50 +216,7 @@ net.Server.prototype.listen = function (_port, _host, callback) {
 };
 MJS
 
-  # One game server and one sign-in service per color, each ready when it says so.
-  cat >/etc/systemd/system/doggybank@.service <<UNIT
-[Unit]
-Description=Doggybank (%i)
-Requires=postgresql@$PG_MAJOR-main.service
-After=network-online.target postgresql@$PG_MAJOR-main.service
-
-[Service]
-Type=notify
-NotifyAccess=all
-User=$APP_USER
-WorkingDirectory=$ETC_DIR/%i.release
-EnvironmentFile=$ENV_FILE
-EnvironmentFile=$GAME_ENV_FILE
-EnvironmentFile=$ETC_DIR/%i.env
-EnvironmentFile=$HOSTS_ENV_FILE
-Environment=PYTHONUNBUFFERED=1
-ExecStart=$ETC_DIR/%i.release/.venv/bin/python -m doggybank_server --host 127.0.0.1 --port \$GAME_PORT \$ALLOW_HOSTS
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-  cat >/etc/systemd/system/doggybank-auth@.service <<UNIT
-[Unit]
-Description=Doggybank sign-in (%i)
-Requires=postgresql@$PG_MAJOR-main.service
-After=network-online.target postgresql@$PG_MAJOR-main.service
-
-[Service]
-Type=notify
-NotifyAccess=all
-User=$APP_USER
-WorkingDirectory=$ETC_DIR/%i.release/apps/auth
-EnvironmentFile=$ENV_FILE
-EnvironmentFile=$AUTH_ENV_FILE
-EnvironmentFile=$SITE_ENV_FILE
-EnvironmentFile=$ETC_DIR/%i.env
-ExecStart=/opt/node/bin/node --import $AUTH_LISTEN_SCRIPT server.ts
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-UNIT
+  write_units
 
   # One proxy per public port, so the Worker keeps its two origins. Each has its own socket
   # and saved state. kamal-proxy has no readiness protocol, so the unit is ready once this
@@ -272,25 +277,32 @@ deploy_release() {
   tar -xzf "$archive" -C "$release_dir"
   rm -f "$archive"
   chown -R "$APP_USER:$APP_USER" "$release_dir"
-  (
-    cd "$release_dir"
-    as_app env UV_COMPILE_BYTECODE=1 uv sync -q --frozen --package doggybank-server
-    # The Machine runs only the API and sign-in, so it installs sign-in's packages. The
-    # Worker serves the pages, so nothing here builds them.
-    as_app pnpm install --frozen-lockfile --silent --filter @doggybank/auth...
-  )
+  # Releases with the same uv.lock share one environment, so a deploy rebuilds it only when
+  # the dependencies change. The workspace's own code is read from the release through
+  # PYTHONPATH. A build is renamed into place only once it finishes.
+  install -d -o "$APP_USER" -g "$APP_USER" "$VENVS_DIR"
+  local venv
+  venv=$VENVS_DIR/$(sha256sum "$release_dir/uv.lock" | cut -c1-16)
+  if [[ ! -d $venv ]]; then
+    rm -rf "$venv.partial"
+    (cd "$release_dir" && as_app env UV_PROJECT_ENVIRONMENT="$venv.partial" UV_COMPILE_BYTECODE=1 \
+      uv sync -q --frozen --package doggybank-server --no-install-workspace)
+    mv "$venv.partial" "$venv"
+  fi
+  ln -s "$venv" "$release_dir/.venv"
 
   # Import the server once before systemd starts it. A fresh release reads cold from
   # disk, and its first import can outlast the start timeout. A release that cannot
   # import fails here, before it is started.
-  as_app "$release_dir/.venv/bin/python" -c 'import doggybank_server.cli'
+  as_app env PYTHONPATH="$release_dir/apps/server/src:$release_dir/packages/python/engine/src" \
+    "$release_dir/.venv/bin/python" -c 'import doggybank_server.cli'
 
   # Bring the database up to this release's schema and sign-in tables.
   local db_url
   db_url=$(sed -n 's/^DATABASE_URL=//p' "$ENV_FILE")
   psql "$db_url" -v ON_ERROR_STOP=1 -q -f "$release_dir/apps/server/schema.sql"
   # shellcheck source=/dev/null
-  (set -a && source "$ENV_FILE" && source "$AUTH_ENV_FILE" && source "$SITE_ENV_FILE" && cd "$release_dir/apps/auth" && as_app /opt/node/bin/node migrate.ts)
+  (set -a && source "$ENV_FILE" && source "$AUTH_ENV_FILE" && source "$SITE_ENV_FILE" && cd "$release_dir/apps/auth" && as_app /opt/node/bin/node dist/migrate.mjs)
   psql "$db_url" -v ON_ERROR_STOP=1 -q -f "$release_dir/apps/auth/players.sql"
 
   # The first release after install starts blue. Later ones take the color not serving.
@@ -302,6 +314,8 @@ deploy_release() {
   fi
 
   # Start the release as the idle color, then move traffic to it.
+  write_units
+  systemctl daemon-reload
   ln -sfn "$release_dir" "$ETC_DIR/$idle.release"
   systemctl enable -q "doggybank@$idle.service" "doggybank-auth@$idle.service"
   systemctl restart "doggybank@$idle.service" "doggybank-auth@$idle.service"
@@ -333,6 +347,12 @@ retire_color() {
   for dir in "$RELEASES_DIR"/*; do
     if [[ $(readlink -f "$dir") != "$keep" ]]; then
       rm -rf "$dir"
+    fi
+  done
+  local venv
+  for venv in "$VENVS_DIR"/*; do
+    if [[ $(readlink -f "$keep/.venv") != "$(readlink -f "$venv")" ]]; then
+      rm -rf "$venv"
     fi
   done
   echo "Retired $old. $live is serving."
