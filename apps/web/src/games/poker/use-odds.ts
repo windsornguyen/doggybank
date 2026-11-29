@@ -29,22 +29,26 @@ export function useOdds(
     (): Promise<Odds | null> => game?.odds() ?? Promise.resolve(null),
   );
   const key = `${sessionId}:${String(boardCards)}:${String(ended)}`;
-  const [shown, setShown] = useState<Odds | null>(null);
+  const [shown, setShown] = useState<{key: string; odds: Odds | null}>({
+    key: '',
+    odds: null,
+  });
   useEffect(() => {
     let current = true;
     void fetchOdds().then(
       odds => {
-        if (current) setShown(odds);
+        if (current) setShown({key, odds});
       },
       () => {
-        if (current) setShown(null);
+        if (current) setShown({key, odds: null});
       },
     );
     return () => {
       current = false;
     };
   }, [key]);
-  return shown;
+  // Until this street's reply lands, show nothing rather than the last hand's odds.
+  return shown.key === key ? shown.odds : null;
 }
 
 /** `seat`'s odds on the latest street, or undefined when the viewer cannot see its hand. */
