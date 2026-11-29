@@ -18,7 +18,7 @@ const UPLOAD_TIMEOUT_MS = 120_000;
 const CHUNK_BYTES = 256 * 1024;
 const ARCHIVE_MAX_BYTES = 64 * 1024 * 1024;
 const AUTH_DIST = 'apps/auth/dist';
-const AUTH_ENTRIES = ['server', 'migrate'];
+const AUTH_ENTRIES = ['server', 'migrate', 'add-account'];
 
 const Action = z.enum(['create', 'deploy', 'retire', 'rollback']);
 const CreateEnv = z.object({
