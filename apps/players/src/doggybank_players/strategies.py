@@ -5,17 +5,15 @@ estimates by sampling the rest of the board. They differ in what they do with it
 """
 
 import dataclasses
-import random
+import itertools
 from collections.abc import Callable
 
-from pokerkit import Card, Deck, StandardHighHand
+from pokerkit import Card, Deck, StandardHighHand, calculate_equities
 
 from doggybank_server import moves, request
 
 SAMPLES = 400
 PREFLOP_STREET = 0
-HOLE_CARDS = 2
-BOARD_CARDS = 5
 
 
 @dataclasses.dataclass(frozen=True)
@@ -53,26 +51,22 @@ def passive(turn: moves.Turn) -> request.PlayMove:
 
 
 def equity(turn: moves.Turn) -> float:
-    """The hand's share of the pot against one random hand, by sampling.
-
-    The draws are seeded from the cards and dealt from the deck in its fixed
-    order, so the same cards always give the same equity. PokerKit's own
-    `calculate_equities` draws from the global random and orders its deck as a
-    set, which differs between processes.
-    """
+    """The hand's share of the pot against one random hand, by sampling."""
     hole = cards_of(turn.hole)
     board = cards_of(turn.board)
     known = set(hole) | set(board)
     rest = [card for card in Deck.STANDARD if card not in known]
-    draws = random.Random(" ".join(turn.hole + turn.board))
-    share = 0.0
-    for _ in range(SAMPLES):
-        dealt = draws.sample(rest, HOLE_CARDS + BOARD_CARDS - len(board))
-        runout = board + tuple(dealt[HOLE_CARDS:])
-        ours = StandardHighHand.from_game(hole, runout)
-        theirs = StandardHighHand.from_game(dealt[:HOLE_CARDS], runout)
-        share += 1.0 if ours > theirs else 0.5 if ours == theirs else 0.0
-    return share / SAMPLES
+    villain = [frozenset(pair) for pair in itertools.combinations(rest, 2)]
+    shares = calculate_equities(
+        ([frozenset(hole)], villain),
+        board,
+        2,
+        5,
+        Deck.STANDARD,
+        (StandardHighHand,),
+        sample_count=SAMPLES,
+    )
+    return shares[0]
 
 
 def pot_odds(turn: moves.Turn) -> float:
