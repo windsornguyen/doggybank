@@ -176,23 +176,20 @@ function BetBox({
     <div className="poker-betbox">
       <div className="poker-betbox__presets">
         <Presets size={size} words={words} canAct={canAct} />
-        <label className="poker-betbox__amount">
-          <span className="poker-label">Amount</span>
-          <input
-            aria-label="Bet size"
-            id="poker-bet-amount"
-            max={maxBet - base}
-            min={minBet - base}
-            onChange={event => {
-              setBetAmount(
-                clamp(Number(event.target.value) + base, minBet, maxBet),
-              );
-            }}
-            step={1}
-            type="number"
-            value={betAmount - base}
-          />
-        </label>
+        <input
+          aria-label="Bet size"
+          id="poker-bet-amount"
+          max={maxBet - base}
+          min={minBet - base}
+          onChange={event => {
+            setBetAmount(
+              clamp(Number(event.target.value) + base, minBet, maxBet),
+            );
+          }}
+          step={1}
+          type="number"
+          value={betAmount - base}
+        />
       </div>
       <input
         aria-label="Bet amount"
