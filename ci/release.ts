@@ -193,10 +193,11 @@ export const release = workflow({
             site,
             'tight@test.poker.invalid',
             'pot-odds@test.poker.invalid',
+            'bot-3@test.poker.invalid',
           ),
         },
         {
-          name: 'Play two hands',
+          name: 'Play two hands at three seats',
           env: {DOGGYBANK_BOT_ACCOUNTS: secret('DOGGYBANK_BOT_ACCOUNTS')},
           run: unsafeShell(
             'printf %s "$DOGGYBANK_BOT_ACCOUNTS" > "$RUNNER_TEMP/accounts.json" && ' +

@@ -106,9 +106,9 @@ jobs:
       - name: Reset the bots
         env:
           DOGGYBANK_DEPLOY_KEY: ${{ secrets.DOGGYBANK_DEPLOY_KEY }}
-        run: uv run --package doggybank-players python -m doggybank_players.reset --site https://doggybank.io tight@test.poker.invalid pot-odds@test.poker.invalid
+        run: uv run --package doggybank-players python -m doggybank_players.reset --site https://doggybank.io tight@test.poker.invalid pot-odds@test.poker.invalid bot-3@test.poker.invalid
         shell: bash
-      - name: Play two hands
+      - name: Play two hands at three seats
         env:
           DOGGYBANK_BOT_ACCOUNTS: ${{ secrets.DOGGYBANK_BOT_ACCOUNTS }}
         run: printf %s "$DOGGYBANK_BOT_ACCOUNTS" > "$RUNNER_TEMP/accounts.json" && DOGGYBANK_ACCOUNTS="$RUNNER_TEMP/accounts.json" uv run --package doggybank-players python -m doggybank_players.match --site https://doggybank.io --room-hands 2 --log "$RUNNER_TEMP/hands.jsonl"

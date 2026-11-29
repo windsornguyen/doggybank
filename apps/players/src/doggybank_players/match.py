@@ -1,15 +1,17 @@
-"""Plays two strategies against each other through the site.
+"""Plays bots against each other through the site.
 
-By default each deal is played twice with the seats swapped, so both
-strategies hold both hands and the cards' luck cancels: each hand opens a room,
-and both players leave it after, cashing out. With --room-hands, they instead
-sit at one room and play hand after hand, their stacks carried over, until the
-count is reached or one of them busts. One request is in flight at a time.
+By default the accounts named `tight` and `pot_odds` play heads up, each deal
+twice with the seats swapped, so both strategies hold both hands and the cards'
+luck cancels: each hand opens a room, and both players leave it after, cashing
+out. With --room-hands, every account in the file instead sits at one room and
+plays hand after hand, the stacks carried over, until the count is reached or
+one player is left. One request is in flight at a time.
 
   DOGGYBANK_ACCOUNTS=accounts.json python -m doggybank_players.match \\
     --site https://doggybank.example --deals 150
 
-`accounts.json` maps each strategy name to {"key": <API key>}.
+`accounts.json` maps each account's name to {"key": <API key>, "strategy": <name>},
+where the strategy is one of `strategies.STRATEGIES`.
 """
 
 import argparse
@@ -38,51 +40,60 @@ class Seat:
     player: client.Player
 
 
-def table(seed: int | None) -> dict[str, contract.JsonValue]:
-    """A heads-up table at 1/2 blinds with 200-chip stacks, its first hand dealt from `seed`."""
+def table(seed: int | None, seats: int) -> dict[str, contract.JsonValue]:
+    """A table of `seats` at 1/2 blinds with 200-chip stacks, its first hand dealt from `seed`."""
     human: dict[str, contract.JsonValue] = {"controller": "human", "config": {}, "autoplay": False}
     return {
         "game": "doggybank",
         "parameters": {
             "blinds": f"{BIG_BLIND // 2} {BIG_BLIND}",
-            "stack_sizes": f"{STACK} {STACK}",
+            "num_players": seats,
+            "stack_sizes": " ".join([str(STACK)] * seats),
         },
         "chance_policy": "auto",
         "seed": seed,
-        "seats": [human, human],
+        "seats": [human] * seats,
     }
 
 
 def play_hand(host: Seat, guest: Seat, seed: int, log: pathlib.Path) -> list[float]:
     """Plays one hand at a room of its own, `host` at seat 0, and returns each seat's chips won."""
-    created = host.player.create(table(seed))
+    created = host.player.create(table(seed, 2))
     code = created.session.code
     guest.player.join(code)
 
     returns = play_out((host, guest), created.session.id, seed, log)
-    host.player.leave(code)
-    guest.player.leave(code)
+    # A player who busted has no seat left to leave.
+    for seat in (host, guest):
+        if seat.player.room(code).stack is not None:
+            seat.player.leave(code)
     return returns
 
 
-def play_room(tight: Seat, odds: Seat, hands: int, log: pathlib.Path) -> None:
-    """Plays up to `hands` hands at one room, then both players leave it."""
-    dealt = tight.player.create(table(None))
+def play_room(players: Sequence[Seat], hands: int, log: pathlib.Path) -> None:
+    """Plays up to `hands` hands at one room with every player, then they all leave it."""
+    founder, *guests = players
+    dealt = founder.player.create(table(None, len(players)))
     code = dealt.session.code
-    odds.player.join(code)
+    for guest in guests:
+        guest.player.join(code)
 
+    views = [(seat, seat.player.room(code)) for seat in players]
     for played in range(1, hands + 1):
-        seats = (tight, odds) if dealt.viewer.seat == 0 else (odds, tight)
-        play_out(seats, dealt.session.id, played, log)
-        room = tight.player.room(code)
-        print(f"hand {played}: stacks {list(room.stacks)}")
-        if len(room.stacks) < len(seats) or played == hands:
-            break
-        dealt = tight.player.deal(code, dealt.session.id)
+        dealt_in = sorted((view.seat, seat) for seat, view in views if view.seat is not None)
+        play_out([seat for _, seat in dealt_in], dealt.session.id, played, log)
 
-    # A player who busted has no seat left to leave.
-    for seat in (tight, odds):
-        if seat.player.room(code).stack is not None:
+        # A player who busted has no stack, so may neither deal nor leave.
+        views = [(seat, seat.player.room(code)) for seat in players]
+        sitting = [seat for seat, view in views if view.stack is not None]
+        print(f"hand {played}: stacks {list(views[0][1].stacks)}")
+        if len(sitting) < 2 or played == hands:
+            break
+        dealt = sitting[0].player.deal(code, dealt.session.id)
+        views = [(seat, seat.player.room(code)) for seat in players]
+
+    for seat, view in views:
+        if view.stack is not None:
             seat.player.leave(code)
 
 
@@ -115,7 +126,7 @@ def record(
     line = {
         "seed": seed,
         "seat": turn.seat,
-        "strategy": name,
+        "player": name,
         "street": turn.street,
         "hole": list(turn.hole),
         "board": list(turn.board),
@@ -144,14 +155,19 @@ def main(argv: Sequence[str] | None = None) -> None:
     """Plays the match and prints each strategy's big blinds per hand."""
     args = parse_args(argv)
     accounts = json.loads(pathlib.Path(os.environ["DOGGYBANK_ACCOUNTS"]).read_text())
-    tight, odds = (
-        Seat(name, strategies.STRATEGIES[name], client.Player(args.site, accounts[name]["key"]))
-        for name in ("tight", "pot_odds")
-    )
+    players = {
+        name: Seat(
+            name,
+            strategies.STRATEGIES[account["strategy"]],
+            client.Player(args.site, account["key"]),
+        )
+        for name, account in accounts.items()
+    }
     if args.room_hands is not None:
-        play_room(tight, odds, args.room_hands, args.log)
+        play_room(list(players.values()), args.room_hands, args.log)
         return
 
+    tight, odds = players["tight"], players["pot_odds"]
     deals = random.Random(args.seed)
     per_deal: list[float] = []
     for deal in range(args.deals):

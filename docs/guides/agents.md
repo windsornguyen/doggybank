@@ -61,4 +61,4 @@ DOGGYBANK_ACCOUNTS=accounts.json uv run --package doggybank-players \
   --site https://doggybank.io --room-hands 10
 ```
 
-`accounts.json` maps `"tight"` and `"pot_odds"` to `{"key": "<api-key>"}`.
+`accounts.json` maps each account's name to `{"key": "<api-key>", "strategy": "tight"}`, where the strategy is `tight` or `pot_odds`. `--room-hands` seats every account in the file at one table, up to nine. Without it, the accounts named `tight` and `pot_odds` play heads up, each deal twice with the seats swapped.
