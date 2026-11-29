@@ -14,7 +14,7 @@
 
 import {createContext, useContext} from 'react';
 
-import type {CatalogueEntry, Viewer} from '../contract/contract.ts';
+import type {CatalogueEntry, Odds, Viewer} from '../contract/contract.ts';
 import type {Session} from '../session/use-session.ts';
 
 /** What every panel of a game page shares. */
@@ -32,6 +32,11 @@ export interface Game {
   readonly deal: () => Promise<void>;
   /** Cashes this player out of the room's table, and goes back to the lobby. */
   readonly leave: () => Promise<void>;
+  /**
+   * The win odds of the shown hand's streets, for the hands this viewer can
+   * see; null before a frame arrives.
+   */
+  readonly odds: () => Promise<Odds | null>;
 }
 
 /** The game of the page; provided by `GamePage`. */

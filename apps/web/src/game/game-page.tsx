@@ -86,6 +86,10 @@ export function GamePage(props: GamePageProps): JSX.Element {
     viewer,
     deal: () => dealNext(client, entry.name, session.frame?.session ?? null),
     leave: () => leaveTable(client, session.frame?.session ?? null),
+    odds: () =>
+      session.frame === null
+        ? Promise.resolve(null)
+        : client.odds(session.frame.session.id, viewer),
   };
   return (
     <GameContext value={game}>

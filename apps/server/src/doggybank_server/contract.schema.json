@@ -29,6 +29,9 @@
     },
     {
       "$ref": "#/$defs/Turn"
+    },
+    {
+      "$ref": "#/$defs/Odds"
     }
   ],
   "$defs": {
@@ -972,6 +975,22 @@
       ],
       "type": "string"
     },
+    "Odds": {
+      "additionalProperties": false,
+      "description": "Every street dealt so far, for the hands the viewer can see; none when it sees none.\n\nAttributes:\n  streets: One entry per street dealt, preflop first.",
+      "properties": {
+        "streets": {
+          "items": {
+            "$ref": "#/$defs/StreetOdds"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "streets"
+      ],
+      "type": "object"
+    },
     "ParameterKind": {
       "description": "Which values a game parameter admits.\n\nAttributes:\n  FREE: Any value of its type.\n  RANGE: A number between `minimum` and `maximum`, inclusive.\n  CHOICE: One of `choices`.",
       "enum": [
@@ -1523,6 +1542,33 @@
       "required": [
         "email",
         "balance"
+      ],
+      "type": "object"
+    },
+    "StreetOdds": {
+      "additionalProperties": false,
+      "description": "The odds once a street's board was dealt.\n\nAttributes:\n  board: The board on that street, written like `7h4d8s`.\n  equities: Each seat's share of the pot, in seat order; null for a seat\n    whose hand the viewer cannot see.",
+      "properties": {
+        "board": {
+          "type": "string"
+        },
+        "equities": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "board",
+        "equities"
       ],
       "type": "object"
     },

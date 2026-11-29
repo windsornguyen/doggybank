@@ -21,6 +21,7 @@ import {
   Frame,
   Health,
   Me,
+  Odds,
   RoomView,
 } from '../contract/contract.ts';
 import {ContractError, TransportError} from './errors.ts';
@@ -33,6 +34,7 @@ export interface Bodies {
   me: Me;
   room: RoomView;
   accounts: Accounts;
+  odds: Odds;
 }
 
 // Compiled once: every response and every pushed frame takes the fast path.
@@ -43,6 +45,7 @@ const BODIES: {[K in keyof Bodies]: z.ZodType<Bodies[K]>} = {
   me: z.compile(Me),
   room: z.compile(RoomView),
   accounts: z.compile(Accounts),
+  odds: z.compile(Odds),
 };
 const NAMES: Record<keyof Bodies, string> = {
   frame: 'Frame',
@@ -51,6 +54,7 @@ const NAMES: Record<keyof Bodies, string> = {
   me: 'Me',
   room: 'RoomView',
   accounts: 'Accounts',
+  odds: 'Odds',
 };
 const ERROR_BODY = z.compile(ErrorBody);
 

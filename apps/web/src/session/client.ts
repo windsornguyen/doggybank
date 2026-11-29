@@ -19,6 +19,7 @@ import type {
   Frame,
   Health,
   Me,
+  Odds,
   RoomView,
   SeatConfig,
   Viewer,
@@ -194,6 +195,15 @@ export class SessionClient {
     return () => {
       source.close();
     };
+  }
+
+  /**
+   * Each street's win odds for the hands `viewer` can see: their own hand
+   * during it, and every shown hand once it ends.
+   */
+  odds(id: string, viewer: Viewer): Promise<Odds> {
+    const path = `/api/sessions/${encodeURIComponent(id)}/odds`;
+    return this.request('GET', `${path}?${query(viewer)}`, 'odds');
   }
 
   /** The position after `ply` actions; the session is unchanged. */

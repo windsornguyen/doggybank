@@ -855,6 +855,31 @@ export const Move = z.object({
 export type Move = z.infer<typeof Move>;
 
 /**
+ * The odds once a street's board was dealt.
+ *
+ * Attributes:
+ *   board: The board on that street, written like `7h4d8s`.
+ *   equities: Each seat's share of the pot, in seat order; null for a seat
+ *     whose hand the viewer cannot see.
+ */
+export const StreetOdds = z.object({
+  board: z.string(),
+  equities: z.array(z.number().nullable()),
+});
+export type StreetOdds = z.infer<typeof StreetOdds>;
+
+/**
+ * Every street dealt so far, for the hands the viewer can see; none when it sees none.
+ *
+ * Attributes:
+ *   streets: One entry per street dealt, preflop first.
+ */
+export const Odds = z.object({
+  streets: z.array(StreetOdds),
+});
+export type Odds = z.infer<typeof Odds>;
+
+/**
  * Plays a move by what it does, as a person or an LLM names it.
  *
  * Attributes:
@@ -969,5 +994,6 @@ export const ResponseBody = z.union([
   Accounts,
   RoomView,
   Turn,
+  Odds,
 ]);
 export type ResponseBody = z.infer<typeof ResponseBody>;

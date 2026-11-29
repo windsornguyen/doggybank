@@ -86,7 +86,40 @@ export function terminalSummary(
         : 'wins';
   return `${names || 'Winner'} ${verb} ${formatSignedChips(
     maxReturn,
-  )}${byFold}`;
+  )}${byFold}${handsLine(seats, winners, ending, viewerSeat)}`;
+}
+
+// The hand names that take an article: "with a straight", but "with two pair".
+const ARTICLE: Record<string, string> = {
+  Straight: 'a ',
+  Flush: 'a ',
+  'Full house': 'a ',
+  'Straight flush': 'a ',
+};
+
+function handName(rank: string): string {
+  return `${ARTICLE[rank] ?? ''}${rank.toLowerCase()}`;
+}
+
+/**
+ * What won a showdown: " with a straight over mato's one pair". Empty for a
+ * fold, a split pot, or a winning hand the viewer was not shown.
+ */
+function handsLine(
+  seats: PokerSeat[],
+  winners: PokerSeat[],
+  ending: PokerEnding | null,
+  viewerSeat: number | null,
+): string {
+  const [winner] = winners;
+  if (ending === 'fold' || winners.length !== 1 || !winner?.bestHand) return '';
+  const beaten = seats.filter(seat => seat !== winner && seat.bestHand);
+  const [loser] = beaten;
+  if (beaten.length !== 1 || !loser?.bestHand) {
+    return ` with ${handName(winner.bestHand)}`;
+  }
+  const whose = loser.slot === viewerSeat ? 'your' : `${loser.name}'s`;
+  return ` with ${handName(winner.bestHand)} over ${whose} ${handName(loser.bestHand)}`;
 }
 
 /**
@@ -195,6 +228,8 @@ export interface SeatViewProps {
   readonly shown: {stack: number; bet: number};
   /** Codes of the cards that make a winning hand (empty before showdown). */
   readonly playing: ReadonlySet<string>;
+  /** The seat's chance to win on this street, when the viewer can see its hand. */
+  readonly odds: number | undefined;
   /** Whether this is the viewer's own seat, drawn large at the bottom. */
   readonly isViewer: boolean;
 }
@@ -267,6 +302,16 @@ export function SeatView(props: SeatViewProps): JSX.Element {
           )}
         </span>
         <span className="poker-seat__stack">{formatChips(shown.stack)}</span>
+        {props.odds !== undefined && (
+          <span className="poker-seat__odds">
+            <img
+              className="poker-seat__odds-dog"
+              src="/landing/dachshund.webp"
+              alt=""
+            />
+            {Math.round(props.odds * 100)}%
+          </span>
+        )}
         {!isViewer && note !== undefined && (
           <span className="poker-seat__note">{note}</span>
         )}

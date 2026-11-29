@@ -126,6 +126,48 @@
   font-weight: 500;
 }
 
+.poker-seat__odds {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The lobby dachshund, cropped to its head. */
+.poker-seat__odds-dog {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 8% 30%;
+}
+
+.poker-odds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: fit-content;
+  margin: 8px auto 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.poker-odds__street {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.poker-odds__name {
+  min-width: 56px;
+  color: var(--color-text);
+}
+
 .poker-seat--folded .poker-seat__plate {
   opacity: 0.55;
 }

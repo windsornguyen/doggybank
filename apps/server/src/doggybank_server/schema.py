@@ -31,6 +31,7 @@ from doggybank_server import (
     frame,
     health,
     moves,
+    odds,
     request,
     rooms,
 )
@@ -63,6 +64,7 @@ type ResponseBody = (
     | accounts.Accounts
     | rooms.RoomView
     | moves.Turn
+    | odds.Odds
 )
 type RequestBody = (
     request.CreateSession

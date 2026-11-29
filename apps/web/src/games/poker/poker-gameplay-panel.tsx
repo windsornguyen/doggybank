@@ -45,6 +45,7 @@ import {
   winningCards,
 } from './poker-table-parts.tsx';
 import {useBoardInDealOrder} from './use-board-in-deal-order.ts';
+import {latestOdds, oddsByStreet, useOdds} from './use-odds.ts';
 import {
   type PokerMotion,
   motionSettled,
@@ -52,6 +53,7 @@ import {
   usePokerMotion,
 } from './use-poker-motion.ts';
 
+import type {Odds} from '../../contract/contract.ts';
 import './poker.css';
 
 // The seat counts the hand bar offers.
@@ -137,6 +139,7 @@ function Table({
   potRef,
   viewerSeat,
   actions,
+  odds,
 }: {
   readonly state: PokerUiState;
   readonly session: SessionPayload;
@@ -145,6 +148,7 @@ function Table({
   readonly potRef: RefObject<HTMLDivElement | null>;
   readonly viewerSeat: number | null;
   readonly actions: ReactNode;
+  readonly odds: Odds | null;
 }): JSX.Element {
   const {motion, chipLanded, boardLanded, revealLanded} = motionState;
   const shown = shownNumbers(state, motion);
@@ -166,6 +170,7 @@ function Table({
       }}
       playing={playing}
       isViewer={seat.slot === viewerSeat}
+      odds={latestOdds(odds, seat.slot)}
     />
   );
   const viewer = state.seats.find(seat => seat.slot === viewerSeat);
@@ -246,6 +251,11 @@ export function PokerGameplay(): JSX.Element {
   const potRef = useRef<HTMLDivElement>(null);
   const motionState = usePokerMotion(pokerState, tableRef, potRef);
   const viewerSeat = seatOf(viewer);
+  const odds = useOdds(
+    session.sessionId,
+    pokerState?.board.length ?? 0,
+    pokerState?.isTerminal ?? false,
+  );
   const submitIfReady = useCallback(
     (action: number | undefined) => {
       if (typeof action !== 'number' || isBusy) return;
@@ -291,6 +301,7 @@ export function PokerGameplay(): JSX.Element {
         tableRef={tableRef}
         potRef={potRef}
         viewerSeat={viewerSeat}
+        odds={odds}
         actions={
           <PokerControls
             state={pokerState}
@@ -303,6 +314,41 @@ export function PokerGameplay(): JSX.Element {
           />
         }
       />
+      <OddsByStreet odds={odds} seats={shownState.seats} />
     </div>
+  );
+}
+
+/** How each shown hand's chance to win moved, street by street, once a hand is shown down. */
+function OddsByStreet({
+  odds,
+  seats,
+}: {
+  readonly odds: Odds | null;
+  readonly seats: readonly PokerSeat[];
+}): JSX.Element | null {
+  const streets = oddsByStreet(odds);
+  if (streets.length === 0) return null;
+  return (
+    <ol className="poker-odds">
+      {streets.map(({street, equities}) => (
+        <li key={street} className="poker-odds__street">
+          <img
+            className="poker-seat__odds-dog"
+            src="/landing/dachshund.webp"
+            alt=""
+          />
+          <span className="poker-odds__name">{street}</span>
+          {seats.map(seat => {
+            const equity = equities[seat.slot];
+            return typeof equity === 'number' ? (
+              <span key={seat.slot}>
+                {seat.name} {Math.round(equity * 100)}%
+              </span>
+            ) : null;
+          })}
+        </li>
+      ))}
+    </ol>
   );
 }

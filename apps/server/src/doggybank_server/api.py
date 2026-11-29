@@ -54,6 +54,7 @@ from doggybank_server import catalogue as catalogue_lib
 from doggybank_server import frame as frame_lib
 from doggybank_server import health as health_lib
 from doggybank_server import ledger as ledger_lib
+from doggybank_server import odds as odds_lib
 from doggybank_server import rooms as rooms_lib
 from doggybank_server import session as session_lib
 
@@ -421,6 +422,12 @@ def act(seated: SeatedView, body: request.ApplyAction) -> frame_lib.Frame:
 def get_turn(seated: SeatedView) -> moves.Turn:
     """Answers with the seat's turn: its cards, the pot, the price and its legal moves."""
     return moves.turn_of(seated.session.frame(seated.viewer).observation_struct)
+
+
+@router.get("/sessions/{id}/odds", include_in_schema=False)
+def get_odds(seated: SeatedView) -> odds_lib.Odds:
+    """Answers with each street's win odds for the hands the viewer can see."""
+    return odds_lib.of(seated.session.frame(seated.viewer))
 
 
 @router.post("/sessions/{id}/moves", summary="Fold, check, call, bet, or raise")
