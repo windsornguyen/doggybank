@@ -20,7 +20,7 @@ import {routeOf, sessionPath} from './app/route.ts';
 import {useCatalogue} from './app/use-catalogue.ts';
 import {SettingsMenu} from './controls/settings-menu.tsx';
 import {HeaderActionsContext} from './app/header-actions.ts';
-import {GamePage} from './game/game-page.tsx';
+import {GamePage, openRoom} from './game/game-page.tsx';
 import {PokerLobby} from './lobby.tsx';
 import {LogoMark} from './logo.tsx';
 import {SessionClient} from './session/client.ts';
@@ -57,6 +57,9 @@ export function App(props: AppProps): JSX.Element {
   }, []);
   if (route.page === 'missing') {
     return <Page>{`Nothing is at ${route.path}.`}</Page>;
+  }
+  if (route.page === 'room') {
+    return <OpenRoom client={client} game={route.game} code={route.code} />;
   }
   // While the catalogue loads, which takes one request, the page stays empty: a
   // sentence there flashed before every lobby and table.
@@ -114,6 +117,28 @@ export function App(props: AppProps): JSX.Element {
       />
     </Page>
   );
+}
+
+/**
+ * Opens room `code`'s current hand: as the player's seat when they sit there,
+ * else as a spectator. A room link so stays good from hand to hand.
+ */
+function OpenRoom({
+  client,
+  game,
+  code,
+}: {
+  readonly client: SessionClient;
+  readonly game: string;
+  readonly code: string;
+}): JSX.Element {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    openRoom(client, game, code).catch((caught: unknown) => {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    });
+  }, [client, game, code]);
+  return <Page>{error}</Page>;
 }
 
 /**
