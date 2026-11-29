@@ -78,6 +78,10 @@ class Database:
         self.url = url
         self.connection = psycopg.connect(url, autocommit=True)
         self.lock = threading.Lock()
+        # Frames are built while `lock` is held, so the names a frame shows are read
+        # on a connection of their own, under a lock held for nothing else.
+        self.names_connection = psycopg.connect(url, autocommit=True)
+        self.names_lock = threading.Lock()
         self.listeners: list[psycopg.Connection] = []
 
     def listen(self, on_hand: Callable[[str], None], on_room: Callable[[str], None]) -> None:
@@ -115,6 +119,14 @@ class Database:
         """Queues a wakeup on `HAND_CHANNEL` for delivery once the transaction commits."""
         self.connection.execute("select pg_notify(%s, %s)", (HAND_CHANNEL, session_id))
 
+    def names(self, players: Sequence[str]) -> dict[str, str]:
+        """Each of `players`' account name, by user id."""
+        with self.names_lock:
+            rows = self.names_connection.execute(
+                'select id, name from auth."user" where id = any(%s)', (list(players),)
+            ).fetchall()
+        return dict(rows)
+
     def notify_room(self, code: str) -> None:
         """Queues a wakeup on `ROOM_CHANNEL` for delivery once the transaction commits."""
         self.connection.execute("select pg_notify(%s, %s)", (ROOM_CHANNEL, code))
@@ -123,6 +135,7 @@ class Database:
         """Closes every connection this database opened."""
         for listener in self.listeners:
             listener.close()
+        self.names_connection.close()
         self.connection.close()
 
     def insert(

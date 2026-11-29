@@ -315,12 +315,18 @@ class SessionStore:
             )
             if chosen != session.id:
                 return self.get(chosen)
-        self.turns.follow(session)
-        self.hands.follow(session)
+        self.track(session)
         with self._lock:
             self._sessions[session.id] = session
             self.evict_locked()
         return session
+
+    def track(self, session: session_lib.Session) -> None:
+        """Names the session's players from the database, and keeps its clocks."""
+        if self.journal is not None:
+            session.names = self.journal.database.names
+        self.turns.follow(session)
+        self.hands.follow(session)
 
     def evict_locked(self) -> None:
         """Drops the oldest sessions past `_capacity`; caller holds `_lock`."""
@@ -367,8 +373,7 @@ class SessionStore:
                     else:
                         session = existing
                 if session is loaded:
-                    self.turns.follow(session)
-                    self.hands.follow(session)
+                    self.track(session)
                 elif not self.journal.refresh(session):
                     self.expire(session_id)
                     raise errors.NotFoundError(f"There is no session {session_id!r}.")

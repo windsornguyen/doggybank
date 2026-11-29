@@ -1306,7 +1306,7 @@
     },
     "SeatView": {
       "additionalProperties": false,
-      "description": "One seat of a session.\n\nAttributes:\n  seat: The seat index, which is the OpenSpiel player id.\n  controller: The `Controller.name` playing the seat.\n  config: The controller's settings, satisfying its `config_schema`.\n    Every viewer receives them, so they hold no secret.\n  autoplay: Whether the server plays the seat's moves as soon as it is to\n    move, rather than on an advance request. Never true for a human seat.\n  failure: Why the controller failed, or null while it plays.\n  status: Whether the controller is ready, being built, or could not be\n    built.\n  message: Why the seat is not ready, for every viewer: what the server is\n    doing while it is `preparing`, or why it is `unavailable`; null when it\n    is `ready`, and optional while it is `preparing`.\n  notice: The controller's short note about its latest choice, such as\n    something it recovered from; null when it gave none. Only the seat's\n    own viewer and omniscient viewers receive it. It has no effect on play.\n  taken: Whether a player holds the seat.",
+      "description": "One seat of a session.\n\nAttributes:\n  seat: The seat index, which is the OpenSpiel player id.\n  controller: The `Controller.name` playing the seat.\n  config: The controller's settings, satisfying its `config_schema`.\n    Every viewer receives them, so they hold no secret.\n  autoplay: Whether the server plays the seat's moves as soon as it is to\n    move, rather than on an advance request. Never true for a human seat.\n  failure: Why the controller failed, or null while it plays.\n  status: Whether the controller is ready, being built, or could not be\n    built.\n  message: Why the seat is not ready, for every viewer: what the server is\n    doing while it is `preparing`, or why it is `unavailable`; null when it\n    is `ready`, and optional while it is `preparing`.\n  notice: The controller's short note about its latest choice, such as\n    something it recovered from; null when it gave none. Only the seat's\n    own viewer and omniscient viewers receive it. It has no effect on play.\n  taken: Whether a player holds the seat.\n  name: The name the holding player chose for their account; null while no\n    one holds the seat.",
       "properties": {
         "seat": {
           "type": "integer"
@@ -1371,6 +1371,16 @@
         },
         "taken": {
           "type": "boolean"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1382,7 +1392,8 @@
         "status",
         "message",
         "notice",
-        "taken"
+        "taken",
+        "name"
       ],
       "type": "object"
     },

@@ -310,6 +310,28 @@ class StoresTest(absltest.TestCase):
             succeeded = next(frames)
             self.assertEqual(succeeded["session"]["next"], dealt["session"]["id"])
 
+    def test_a_seat_shows_its_players_name(self) -> None:
+        """Every viewer sees each held seat's account name, and no name on an empty seat."""
+        status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)
+        self.assertEqual(status, 200, created)
+        code = created["session"]["code"]
+        hand = created["session"]["id"]
+        host_name = self.account_name(self.host)
+        self.assertEqual([seat["name"] for seat in created["seats"]], [host_name, None])
+
+        self.assertEqual(self.call(1, self.guest, "POST", f"/api/rooms/{code}/join", {})[0], 200)
+        status, watched = self.call(0, self.guest, "GET", f"/api/sessions/{hand}?viewer=spectator")
+        self.assertEqual(status, 200, watched)
+        self.assertEqual(
+            [seat["name"] for seat in watched["seats"]],
+            [host_name, self.account_name(self.guest)],
+        )
+
+    def account_name(self, player: str) -> str:
+        (row,) = self.cluster.query('select name from auth."user" where id = %s', player)
+        assert isinstance(row[0], str)
+        return row[0]
+
     def test_room_stream_on_one_server_sees_seats_from_another(self) -> None:
         """A room stream wakes on every sit, settle and leave, whichever server made it."""
         status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)

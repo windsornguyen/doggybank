@@ -619,6 +619,8 @@ export type SeatStatus = z.infer<typeof SeatStatus>;
  *     something it recovered from; null when it gave none. Only the seat's
  *     own viewer and omniscient viewers receive it. It has no effect on play.
  *   taken: Whether a player holds the seat.
+ *   name: The name the holding player chose for their account; null while no
+ *     one holds the seat.
  */
 export const SeatView = z.object({
   seat: z.int(),
@@ -633,6 +635,7 @@ export const SeatView = z.object({
   message: z.string().nullable(),
   notice: z.string().nullable(),
   taken: z.boolean(),
+  name: z.string().nullable(),
 });
 export type SeatView = z.infer<typeof SeatView>;
 
