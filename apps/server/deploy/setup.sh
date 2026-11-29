@@ -279,13 +279,15 @@ deploy_release() {
   chown -R "$APP_USER:$APP_USER" "$release_dir"
   # Releases with the same uv.lock share one environment, so a deploy rebuilds it only when
   # the dependencies change. The workspace's own code is read from the release through
-  # PYTHONPATH. A build is renamed into place only once it finishes.
+  # PYTHONPATH. A build is renamed into place only once it finishes. It keeps no download
+  # cache, which would grow with every change to uv.lock, so the Machine holds only the
+  # environments retire has not yet deleted.
   install -d -o "$APP_USER" -g "$APP_USER" "$VENVS_DIR"
   local venv
   venv=$VENVS_DIR/$(sha256sum "$release_dir/uv.lock" | cut -c1-16)
   if [[ ! -d $venv ]]; then
     rm -rf "$venv.partial"
-    (cd "$release_dir" && as_app env UV_PROJECT_ENVIRONMENT="$venv.partial" UV_COMPILE_BYTECODE=1 \
+    (cd "$release_dir" && as_app env UV_PROJECT_ENVIRONMENT="$venv.partial" UV_COMPILE_BYTECODE=1 UV_NO_CACHE=1 \
       uv sync -q --frozen --package doggybank-server --no-install-workspace)
     mv "$venv.partial" "$venv"
   fi
