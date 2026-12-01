@@ -61,7 +61,7 @@ class DogfoodTest(absltest.TestCase):
         method: str,
         target: str,
         body: dict[str, contract.JsonValue] | None = None,
-    ) -> Any:
+    ) -> dict[str, Any]:
         status, answer = self.call(player, method, target, body)
         self.assertEqual(status, 200, answer)
         return answer
