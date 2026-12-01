@@ -24,6 +24,13 @@ TABLE: dict[str, contract.JsonValue] = {
 }
 
 
+DEEP_STACK = 5000
+DEEP_TABLE: dict[str, contract.JsonValue] = {
+    **TABLE,
+    "parameters": {"blinds": "1 2", "stack_sizes": f"{DEEP_STACK} {DEEP_STACK}"},
+}
+
+
 class RoomsTest(absltest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -235,15 +242,28 @@ class RoomsTest(absltest.TestCase):
         self.assert_chips_kept(code)
 
     def test_a_buy_in_beyond_the_balance_keeps_nothing(self) -> None:
+        """A person sits only for what they hold, and a refused table keeps nothing."""
+        person = self.cluster.add_account("person-over@test.poker.invalid", "person")
         rooms = self.cluster.query("select count(*) from poker.room")
-        table: dict[str, contract.JsonValue] = {
-            **TABLE,
-            "parameters": {"blinds": "1 2", "stack_sizes": "5000 5000"},
-        }
 
-        status, refused = self.call(self.host, "POST", "/api/sessions?viewer=0", table)
+        status, refused = self.call(person, "POST", "/api/sessions?viewer=0", DEEP_TABLE)
         self.assertEqual((status, refused["code"]), (402, "insufficient_chips"))
         self.assertEqual(self.cluster.query("select count(*) from poker.room"), rooms)
+
+    def test_a_test_account_buys_in_beyond_its_balance_from_the_treasury(self) -> None:
+        """A test account may sit for more than it holds.
+
+        The treasury grants the shortfall, and the supply is unchanged.
+        """
+        status, created = self.call(self.host, "POST", "/api/sessions?viewer=0", DEEP_TABLE)
+        self.assertEqual(status, 200, created)
+        code = created["session"]["code"]
+
+        held = self.cluster.query("select balance from poker.account where id = %s", f"room:{code}")
+        self.assertEqual(held, [(DEEP_STACK,)])
+        self.assertEqual(
+            self.cluster.query("select sum(balance) from poker.account"), [(ledger.SUPPLY,)]
+        )
 
 
 if __name__ == "__main__":

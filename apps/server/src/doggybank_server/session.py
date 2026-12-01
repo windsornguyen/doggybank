@@ -113,6 +113,8 @@ class Session:
         self._draws = 0
         self._lock = threading.RLock()
         self.listeners: list[Callable[[Session], None]] = []
+        # A store with a database names each seat's player; one without names no one.
+        self.names: Callable[[Sequence[str]], Mapping[str, str]] = lambda players: {}
         self.guard: Callable[[Session], AbstractContextManager[bool]] | None = None
         self._writing = False
         self._touched = False
@@ -839,8 +841,11 @@ class Session:
         self, state: pyspiel.State, step: int, viewer: contract.Viewer
     ) -> frame_lib.Frame:
         """Builds the frame of the position after `step` plies."""
+        named = self.names([holder for holder in self._holders if holder is not None])
         seat_views = tuple(
-            dataclasses.replace(view, taken=holder is not None)
+            dataclasses.replace(
+                view, taken=holder is not None, name=None if holder is None else named.get(holder)
+            )
             for view, holder in zip(self._seats.views(), self._holders, strict=True)
         )
         position = views.Position(

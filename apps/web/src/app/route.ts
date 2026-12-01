@@ -28,6 +28,12 @@ export type Route =
       /** The seat analysis is drawn from (`viewSeat`), or null for none. */
       readonly viewSeat: number | null;
     }
+  | {
+      /** A room by its code: whatever hand it plays now, as the page opens. */
+      readonly page: 'room';
+      readonly game: string;
+      readonly code: string;
+    }
   | {readonly page: 'missing'; readonly path: string};
 
 const GAME_PATH = /^\/game\/([^/]+)\/?$/;
@@ -44,6 +50,8 @@ export function routeOf(url: URL): Route {
   const name = match?.[1];
   const game = name === undefined ? null : decodedName(name);
   if (game === null) return {page: 'missing', path: pathname};
+  const room = searchParams.get('room');
+  if (room !== null) return {page: 'room', game, code: room.toUpperCase()};
   return {
     page: 'game',
     game,

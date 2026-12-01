@@ -219,8 +219,9 @@ class SessionStore:
         self._dealing = threading.Lock()
         self.turns = timeouts.TurnClock()
         self.hands = timeouts.HandClock(self.expire)
+        self.room_watch = rooms_lib.Watch()
         if self.journal is not None:
-            self.journal.database.listen(self.on_notice)
+            self.journal.database.listen(self.on_notice, self.room_watch.bump)
 
     def on_notice(self, session_id: str) -> None:
         """Reloads a held session when another process commits a change to it."""
@@ -316,12 +317,18 @@ class SessionStore:
             )
             if chosen != session.id:
                 return self.get(chosen)
-        self.turns.follow(session)
-        self.hands.follow(session)
+        self.track(session)
         with self._lock:
             self._sessions[session.id] = session
             self.evict_locked()
         return session
+
+    def track(self, session: session_lib.Session) -> None:
+        """Names the session's players from the database, and keeps its clocks."""
+        if self.journal is not None:
+            session.names = self.journal.database.names
+        self.turns.follow(session)
+        self.hands.follow(session)
 
     def evict_locked(self) -> None:
         """Drops the oldest sessions past `_capacity`; caller holds `_lock`."""
@@ -368,8 +375,7 @@ class SessionStore:
                     else:
                         session = existing
                 if session is loaded:
-                    self.turns.follow(session)
-                    self.hands.follow(session)
+                    self.track(session)
                 elif not self.journal.refresh(session):
                     self.expire(session_id)
                     raise errors.NotFoundError(f"There is no session {session_id!r}.")
@@ -428,6 +434,7 @@ class SessionStore:
             raise errors.NotFoundError(f"The room {code!r} has closed.") from None
         if seat is None and room.buy_in is None:
             raise errors.RoomFullError("Every seat at this table is taken.")
+        self.rooms().changed(code)
         return session, seat
 
     def deal(self, code: str, after: str, player: str) -> tuple[session_lib.Session, int | None]:
@@ -560,6 +567,7 @@ class SessionStore:
                     self.delete(latest.id)
 
             self.rooms().leave(code, player)
+            self.rooms().changed(code)
             return self.rooms().find(code)
 
     def rooms(self) -> rooms_lib.Rooms:

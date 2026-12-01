@@ -252,6 +252,8 @@ class SeatView:
         something it recovered from; null when it gave none. Only the seat's
         own viewer and omniscient viewers receive it. It has no effect on play.
       taken: Whether a player holds the seat.
+      name: The name the holding player chose for their account; null while no
+        one holds the seat.
     """
 
     seat: int
@@ -263,6 +265,7 @@ class SeatView:
     message: str | None = None
     notice: str | None = None
     taken: bool = False
+    name: str | None = None
 
     def __post_init__(self) -> None:
         require(

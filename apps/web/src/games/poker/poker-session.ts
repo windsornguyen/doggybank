@@ -203,7 +203,7 @@ export function pokerSession(
     state,
     players: frame.seats.map(seat => ({
       slot: seat.seat,
-      label: `player ${String(seat.seat)}`,
+      label: seat.name ?? `player ${String(seat.seat)}`,
       controller: seat.controller,
     })),
   };

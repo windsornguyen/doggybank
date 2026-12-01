@@ -310,6 +310,100 @@ class StoresTest(absltest.TestCase):
             succeeded = next(frames)
             self.assertEqual(succeeded["session"]["next"], dealt["session"]["id"])
 
+    def test_a_seat_shows_its_players_name(self) -> None:
+        """Every viewer sees each held seat's account name, and no name on an empty seat."""
+        status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)
+        self.assertEqual(status, 200, created)
+        code = created["session"]["code"]
+        hand = created["session"]["id"]
+        host_name = self.account_name(self.host)
+        self.assertEqual([seat["name"] for seat in created["seats"]], [host_name, None])
+
+        self.assertEqual(self.call(1, self.guest, "POST", f"/api/rooms/{code}/join", {})[0], 200)
+        status, watched = self.call(0, self.guest, "GET", f"/api/sessions/{hand}?viewer=spectator")
+        self.assertEqual(status, 200, watched)
+        self.assertEqual(
+            [seat["name"] for seat in watched["seats"]],
+            [host_name, self.account_name(self.guest)],
+        )
+
+    def account_name(self, player: str) -> str:
+        (row,) = self.cluster.query('select name from auth."user" where id = %s', player)
+        assert isinstance(row[0], str)
+        return row[0]
+
+    def test_odds_show_only_what_the_viewer_sees(self) -> None:
+        """Mid-hand a seat gets odds for its own hand only and a spectator gets none.
+
+        A showdown gives every viewer both hands' odds on every street.
+        """
+        status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)
+        self.assertEqual(status, 200, created)
+        code = created["session"]["code"]
+        hand = created["session"]["id"]
+        self.assertEqual(self.call(1, self.guest, "POST", f"/api/rooms/{code}/join", {})[0], 200)
+
+        _, own = self.call(0, self.host, "GET", f"/api/sessions/{hand}/odds?viewer=0")
+        (preflop,) = own["streets"]
+        self.assertIsInstance(preflop["equities"][0], float)
+        self.assertIsNone(preflop["equities"][1])
+        _, watched = self.call(0, self.guest, "GET", f"/api/sessions/{hand}/odds?viewer=spectator")
+        self.assertEqual(watched["streets"], [])
+
+        players = (self.host, self.guest)
+        while True:
+            turns = [
+                self.call(0, player, "GET", f"/api/sessions/{hand}/turn?viewer={seat}")[1]
+                for seat, player in enumerate(players)
+            ]
+            if turns[0]["finished"]:
+                break
+            seat = next(seat for seat, turn in enumerate(turns) if turn["to_move"])
+            kind = "check" if any(m["kind"] == "check" for m in turns[seat]["moves"]) else "call"
+            target = f"/api/sessions/{hand}/moves?viewer={seat}"
+            self.assertEqual(self.call(0, players[seat], "POST", target, {"kind": kind})[0], 200)
+
+        _, shown = self.call(0, self.guest, "GET", f"/api/sessions/{hand}/odds?viewer=spectator")
+        self.assertEqual([len(street["board"]) for street in shown["streets"]], [0, 6, 8, 10])
+        for street in shown["streets"]:
+            self.assertLess(abs(sum(street["equities"]) - 1), 0.01)
+
+    def test_room_stream_on_one_server_sees_seats_from_another(self) -> None:
+        """A room stream wakes on every sit, settle and leave, whichever server made it."""
+        status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)
+        self.assertEqual(status, 200, created)
+        code = created["session"]["code"]
+        hand = created["session"]["id"]
+
+        headers = {api.PLAYER_HEADER: api.signed_player(self.host, harness.PLAYER_KEY)}
+        target = f"{self.servers[0].url.rstrip('/')}/api/rooms/{code}/events"
+        with (
+            httpx.Client(timeout=5.0) as client,
+            client.stream("GET", target, headers=headers) as stream,
+        ):
+            self.assertEqual(stream.status_code, 200)
+            views = sse_frames(stream.iter_lines())
+            self.assertEqual(len(next(views)["stacks"]), 1)
+
+            self.assertEqual(
+                self.call(1, self.guest, "POST", f"/api/rooms/{code}/join", {})[0], 200
+            )
+            seated = next(views)["stacks"]
+            self.assertEqual(len(seated), 2)
+
+            status, _ = self.call(
+                1, self.guest, "POST", f"/api/sessions/{hand}/moves?viewer=1", {"kind": "fold"}
+            )
+            self.assertEqual(status, 200)
+            settled = next(views)["stacks"]
+            self.assertEqual(sum(settled), sum(seated))
+            self.assertGreater(settled[0], seated[0])
+
+            self.assertEqual(
+                self.call(1, self.guest, "POST", f"/api/rooms/{code}/leave", {})[0], 200
+            )
+            self.assertEqual(len(next(views)["stacks"]), 1)
+
     def test_two_turn_clocks_firing_together_act_only_once(self) -> None:
         status, created = self.call(0, self.host, "POST", "/api/sessions?viewer=0", TABLE)
         self.assertEqual(status, 200, created)

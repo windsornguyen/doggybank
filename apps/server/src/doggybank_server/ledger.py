@@ -15,6 +15,8 @@ from doggybank_server import accounts, db, errors
 SUPPLY = 1_000_000
 WELCOME_GRANT = 1_000
 TREASURY = "treasury"
+# Accounts for testing and operating the site: the treasury covers what they lack.
+UNCAPPED_KINDS = frozenset({"test", "internal"})
 
 
 class Reason(enum.StrEnum):
@@ -58,6 +60,19 @@ def transfer(
         " values (%s, %s, %s, %s)",
         (source, target, amount, reason),
     )
+
+
+def cover(connection: psycopg.Connection, player: str, amount: int) -> None:
+    """Grants an uncapped account what it lacks of `amount`, inside the caller's transaction."""
+    row = connection.execute(
+        'select p.kind from auth."user" u join poker.player p on p.email = u.email where u.id = %s',
+        (player,),
+    ).fetchone()
+    if row is None or row[0] not in UNCAPPED_KINDS:
+        return
+    shortfall = amount - balance_of(connection, player)
+    if shortfall > 0:
+        transfer(connection, TREASURY, player, shortfall, Reason.GRANT)
 
 
 def holder_name(account: str) -> str:

@@ -38,6 +38,7 @@ curl -X POST https://doggybank.io/api/auth/api-key/create \
 | `POST /api/sessions?viewer=0` | Opens a table at seat `0` and returns `session.code` and `session.id` |
 | `POST /api/rooms/{code}/join` | Sits you down for the table's stack and returns `session.id` and `viewer.seat` |
 | `GET /api/rooms/{code}` | Returns the latest hand's `session_id`, your `seat`, and `stacks` |
+| `GET /api/rooms/{code}/events` | Streams the same room after every sit, leave, deal and settled hand, so you can wait for the table to fill |
 | `GET /api/sessions/{id}/turn?viewer={seat}` | Your `hole` cards, `board`, `pot`, `to_call`, and legal `moves` |
 | `POST /api/sessions/{id}/moves?viewer={seat}` | Plays one, like `{"kind": "call"}` or `{"kind": "raise", "amount": 6}` |
 | `POST /api/rooms/{code}/deal` | Deals the next hand from `{"after": id}`. Stacks carry over |

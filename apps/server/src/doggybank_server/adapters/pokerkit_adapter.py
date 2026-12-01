@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, cast
 
 import pyspiel
 
+from doggybank_engine import hands as hands_lib
 from doggybank_server import adapter, contract
 
 if TYPE_CHECKING:
@@ -137,6 +138,15 @@ def format_hands(state: pyspiel.State, viewpoint: adapter.Viewpoint) -> list[str
     return hands
 
 
+def best_hands(hands: list[str], board: str) -> tuple[list[str], list[str]]:
+    """Each hand's rank and best five cards on `board`: '' for a hidden hand, or before the flop."""
+    ranked = [
+        hands_lib.best(hand, board) if len(hand) == 4 and len(board) >= 6 else ("", "")
+        for hand in hands
+    ]
+    return [rank for rank, _ in ranked], [five for _, five in ranked]
+
+
 class PokerkitAdapter(adapter.Adapter):
     """Draws supported PokerKit community-card games with the poker board."""
 
@@ -171,12 +181,15 @@ class PokerkitAdapter(adapter.Adapter):
             ]
         )
         title, betting_kind, holes = _VARIANTS[observation["variant"]]
+        hands = format_hands(state, viewpoint)
+        board = "".join(observation["board_cards"])
+        ranks, fives = best_hands(hands, board)
         ante = format_chips(
             initial["starting_stacks"][0] - initial["stacks"][0] - initial["bets"][0]
         )
         struct: dict[str, contract.JsonValue] = {
-            "board_cards": "".join(observation["board_cards"]),
-            "player_hands": list[contract.JsonValue](format_hands(state, viewpoint)),
+            "board_cards": board,
+            "player_hands": list[contract.JsonValue](hands),
             "player_contributions": list[contract.JsonValue](contributions),
             "starting_stacks": list[contract.JsonValue](starting),
             "pot_size": observation["total_pot"],
@@ -184,8 +197,8 @@ class PokerkitAdapter(adapter.Adapter):
             "betting_history": betting,
             "blinds": list[contract.JsonValue](initial["bets"]),
             "ante": ante,
-            "best_hand_rank_types": list[contract.JsonValue]([""] * count),
-            "best_five_card_hands": list[contract.JsonValue]([""] * count),
+            "best_hand_rank_types": list[contract.JsonValue](ranks),
+            "best_five_card_hands": list[contract.JsonValue](fives),
         }
         game: dict[str, contract.JsonValue] = {
             "title": title,
