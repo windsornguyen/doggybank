@@ -18,8 +18,6 @@ import {createPortal} from 'react-dom';
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
-import {Checkbox} from '@/components/ui/checkbox';
-import {Label} from '@/components/ui/label';
 
 import type {RoomView} from '../contract/contract.ts';
 
@@ -87,8 +85,8 @@ function LeaveTable({
   );
 }
 
-// At a room played for chips, the "Allow dogfooding" box; at a dogfood room,
-// a badge that says its chips are dogfood chips.
+// At a dogfood room, a badge that says which room it replays, so its chips
+// read as dogfood chips. The dogfood pocket on the lobby holds the settings.
 function Dogfooding({
   code,
   onRefused,
@@ -96,7 +94,7 @@ function Dogfooding({
   readonly code: string;
   readonly onRefused: (message: string) => void;
 }): JSX.Element | null {
-  const {room, allowDogfood} = useGame();
+  const {room} = useGame();
   const [view, setView] = useState<RoomView | null>(null);
   useEffect(() => {
     room(code).then(setView, (caught: unknown) => {
@@ -104,29 +102,8 @@ function Dogfooding({
     });
   }, [room, code, onRefused]);
 
-  if (view === null) return null;
-  if (view.dogfood_of !== null) {
-    return <Badge variant="secondary">Dogfood of {view.dogfood_of}</Badge>;
-  }
-  return (
-    <div className="flex items-center gap-1">
-      <Checkbox
-        id="allow-dogfood"
-        checked={view.allows_dogfood}
-        onCheckedChange={checked => {
-          allowDogfood(code, checked === true).then(
-            setView,
-            (caught: unknown) => {
-              onRefused(
-                caught instanceof Error ? caught.message : String(caught),
-              );
-            },
-          );
-        }}
-      />
-      <Label htmlFor="allow-dogfood">Allow dogfooding</Label>
-    </div>
-  );
+  if (view === null || view.dogfood_of === null) return null;
+  return <Badge variant="secondary">Dogfood of {view.dogfood_of}</Badge>;
 }
 
 function RoomCode({code}: {code: string}): JSX.Element {

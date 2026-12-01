@@ -348,10 +348,10 @@ def leave_room(arena: ArenaDep, code: str, player: Player) -> rooms_lib.RoomView
 
 
 @router.get("/dogfood", summary="Your dogfood tables, winnings and rooms")
-def get_dogfood(arena: ArenaDep, player: Player) -> dogfood_lib.Panel:
+def get_dogfood(arena: ArenaDep, player: Player) -> dogfood_lib.DogfoodPanel:
     """Answers with the player's dogfood tables, net winnings and the rooms they can allow."""
     seats = arena.sessions.rooms().seats(player)
-    return dogfood_lib.Panel(
+    return dogfood_lib.DogfoodPanel(
         winnings=arena.sessions.dogfood().winnings(player),
         tables=tuple(seat for seat in seats if seat.dogfood),
         origins=arena.sessions.dogfood().origins(player),

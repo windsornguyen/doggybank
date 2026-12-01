@@ -28,7 +28,7 @@
       "$ref": "#/$defs/RoomView"
     },
     {
-      "$ref": "#/$defs/Panel"
+      "$ref": "#/$defs/DogfoodPanel"
     },
     {
       "$ref": "#/$defs/Turn"
@@ -542,6 +542,64 @@
       ],
       "type": "object"
     },
+    "DogfoodOrigin": {
+      "additionalProperties": false,
+      "description": "A room played for chips that the player may allow dogfooding at.\n\nAttributes:\n  code: The room's code.\n  opponents: The names of everyone else who played or sits there, the\n    first to arrive first; null for an account without a name.\n  allowed: Whether the player allows dogfooding there.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "opponents": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "opponents",
+        "allowed"
+      ],
+      "type": "object"
+    },
+    "DogfoodPanel": {
+      "additionalProperties": false,
+      "description": "Everything about dogfood for the signed-in player.\n\nAttributes:\n  winnings: Their net dogfood chips over every finished dogfood hand.\n  tables: The dogfood tables they sit at, the earliest first.\n  origins: The rooms played for chips where they played a hand, the latest\n    played first, at most `ORIGINS_SHOWN`.",
+      "properties": {
+        "winnings": {
+          "type": "integer"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/TableSeat"
+          },
+          "type": "array"
+        },
+        "origins": {
+          "items": {
+            "$ref": "#/$defs/DogfoodOrigin"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "winnings",
+        "tables",
+        "origins"
+      ],
+      "type": "object"
+    },
     "Dynamics": {
       "description": "How players move, as the game declares it.\n\nAttributes:\n  SEQUENTIAL: One player acts at a time.\n  SIMULTANEOUS: Players act together; served through the turn-based wrapper.\n  MEAN_FIELD: A mean-field game.",
       "enum": [
@@ -1019,64 +1077,6 @@
       },
       "required": [
         "streets"
-      ],
-      "type": "object"
-    },
-    "Origin": {
-      "additionalProperties": false,
-      "description": "A room played for chips that the player may allow dogfooding at.\n\nAttributes:\n  code: The room's code.\n  opponents: The names of everyone else who played or sits there, the\n    first to arrive first; null for an account without a name.\n  allowed: Whether the player allows dogfooding there.",
-      "properties": {
-        "code": {
-          "type": "string"
-        },
-        "opponents": {
-          "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": "array"
-        },
-        "allowed": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "code",
-        "opponents",
-        "allowed"
-      ],
-      "type": "object"
-    },
-    "Panel": {
-      "additionalProperties": false,
-      "description": "Everything about dogfood for the signed-in player.\n\nAttributes:\n  winnings: Their net dogfood chips over every finished dogfood hand.\n  tables: The dogfood tables they sit at, the earliest first.\n  origins: The rooms played for chips where they played a hand, the latest\n    played first, at most `ORIGINS_SHOWN`.",
-      "properties": {
-        "winnings": {
-          "type": "integer"
-        },
-        "tables": {
-          "items": {
-            "$ref": "#/$defs/TableSeat"
-          },
-          "type": "array"
-        },
-        "origins": {
-          "items": {
-            "$ref": "#/$defs/Origin"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "winnings",
-        "tables",
-        "origins"
       ],
       "type": "object"
     },

@@ -55,6 +55,7 @@ A dogfood room replays a table for dogfood chips. No account holds them, so a do
 | `POST /api/rooms/{code}/dogfood-consent` | `{"allowed": true}` lets the others who played at `code` seat you in its dogfood rooms. `false` withdraws it before the next hand |
 | `POST /api/rooms/{code}/dogfood` | Opens a dogfood room with everyone who allows it, you included, each with the table's buy-in, and returns its first hand |
 | `GET /api/me` | Lists every table you sit at, with `dogfood: true` on dogfood ones, and your net `dogfood_winnings` |
+| `GET /api/dogfood` | Your dogfood tables, net `winnings`, and the rooms you played for chips, each with its `opponents` and whether you `allowed` dogfooding there |
 
 Someone else can seat you, so a bot that allows dogfooding should poll `GET /api/me` and play any new seat it finds there. A seat nobody plays checks or folds after 60 seconds.
 

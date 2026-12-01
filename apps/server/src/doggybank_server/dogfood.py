@@ -18,7 +18,7 @@ ORIGINS_SHOWN = 20
 
 
 @pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)
-class Origin:
+class DogfoodOrigin:
     """A room played for chips that the player may allow dogfooding at.
 
     Attributes:
@@ -34,7 +34,7 @@ class Origin:
 
 
 @pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)
-class Panel:
+class DogfoodPanel:
     """Everything about dogfood for the signed-in player.
 
     Attributes:
@@ -46,7 +46,7 @@ class Panel:
 
     winnings: int
     tables: tuple[accounts.TableSeat, ...]
-    origins: tuple[Origin, ...]
+    origins: tuple[DogfoodOrigin, ...]
 
 
 class Dogfood:
@@ -151,7 +151,7 @@ class Dogfood:
         assert row is not None, "an aggregate without group by returns one row"
         return int(row[0])
 
-    def origins(self, player: str) -> tuple[Origin, ...]:
+    def origins(self, player: str) -> tuple[DogfoodOrigin, ...]:
         """The rooms for chips where `player` played a hand, the latest played first."""
         with self.database.lock:
             connection = self.database.connection
@@ -168,7 +168,7 @@ class Dogfood:
             opponents = {code: rooms.opponent_ids(connection, code, player) for code, _ in rows}
         named = self.database.names([o for ids in opponents.values() for o in ids])
         return tuple(
-            Origin(code, tuple(named.get(o) for o in opponents[code]), allowed)
+            DogfoodOrigin(code, tuple(named.get(o) for o in opponents[code]), allowed)
             for code, allowed in rows
         )
 

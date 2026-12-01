@@ -64,7 +64,7 @@ type ResponseBody = (
     | accounts.Me
     | accounts.Accounts
     | rooms.RoomView
-    | dogfood.Panel
+    | dogfood.DogfoodPanel
     | moves.Turn
     | odds.Odds
 )

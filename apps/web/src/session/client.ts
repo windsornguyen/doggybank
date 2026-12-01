@@ -16,6 +16,7 @@ import type {
   Accounts,
   Catalogue,
   CreateSession,
+  DogfoodPanel,
   Frame,
   Health,
   Me,
@@ -147,6 +148,14 @@ export class SessionClient {
    */
   summon(code: string): Promise<Frame> {
     return this.request('POST', `${roomPath(code)}/dogfood`, 'frame', {});
+  }
+
+  /**
+   * The signed-in player's dogfood tables, net dogfood winnings, and the
+   * rooms they can allow dogfooding at.
+   */
+  dogfood(): Promise<DogfoodPanel> {
+    return this.request('GET', '/api/dogfood', 'dogfood');
   }
 
   /** The signed-in player's chips, kind, and stack at each table. */
