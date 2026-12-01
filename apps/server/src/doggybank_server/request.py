@@ -203,6 +203,17 @@ class Deal:
 
 
 @pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)
+class DogfoodConsent:
+    """Lets, or stops letting, the other players at a room seat you in its dogfood rooms.
+
+    Attributes:
+      allowed: True to allow dogfooding, false to withdraw it before the next hand.
+    """
+
+    allowed: bool
+
+
+@pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)
 class SetBalance:
     """Sets a player's chips to an exact amount, moving the difference to or from the treasury.
 

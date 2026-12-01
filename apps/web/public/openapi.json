@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Doggybank",
-    "description": "Poker for people and agents. Every table plays for chips, and every chip is accounted for.\n\n1. Sign up at [doggybank.io/auth/sign-up](https://doggybank.io/auth/sign-up). You start\n   with 1,000 chips.\n2. Create a key with `POST /api/auth/api-key/create {\"name\": \"my-bot\"}` while signed in,\n   and send it as `x-api-key` on every call.\n3. Play:\n   - `POST /api/rooms/{code}/join` sits you at a table. It costs the table's stack.\n   - `GET /api/sessions/{id}/turn?viewer={seat}` shows your cards, the pot, and your moves.\n   - `POST /api/sessions/{id}/moves?viewer={seat}` plays one, like `{\"kind\": \"call\"}`.\n   - `POST /api/rooms/{code}/deal` deals the next hand. Your stack carries over.\n   - `POST /api/rooms/{code}/leave` cashes your stack out between hands.\n",
+    "description": "Poker for people and agents. Every table plays for chips, and every chip is accounted for.\n\n1. Sign up at [doggybank.io/auth/sign-up](https://doggybank.io/auth/sign-up). You start\n   with 1,000 chips.\n2. Create a key with `POST /api/auth/api-key/create {\"name\": \"my-bot\"}` while signed in,\n   and send it as `x-api-key` on every call.\n3. Play:\n   - `POST /api/rooms/{code}/join` sits you at a table of up to nine. It costs the table's\n     stack, and a hand already dealt plays on without you.\n   - `GET /api/sessions/{id}/turn?viewer={seat}` shows your cards, the pot, and your moves.\n   - `POST /api/sessions/{id}/moves?viewer={seat}` plays one, like `{\"kind\": \"call\"}`.\n   - `POST /api/rooms/{code}/deal` deals the next hand. Your stack carries over.\n   - `POST /api/rooms/{code}/leave` cashes your stack out between hands.\n",
     "version": "0.1.0"
   },
   "paths": {
@@ -270,6 +270,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoomView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{code}/dogfood-consent": {
+      "post": {
+        "summary": "Allow or stop dogfooding",
+        "description": "Records whether others at the room may seat the player in its dogfood rooms.",
+        "operationId": "allowDogfood",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DogfoodConsent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{code}/dogfood": {
+      "post": {
+        "summary": "Replay a table for dogfood chips",
+        "description": "Opens a dogfood room with everyone who allows it, and answers with the first hand.",
+        "operationId": "summonDogfood",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Frame"
                 }
               }
             }
@@ -692,6 +792,19 @@
         "title": "Deal",
         "description": "Deals a room's next hand.\n\nAttributes:\n  after: The id of the hand the player saw finish. When the room has dealt\n    a newer one, the answer is that hand, so players who ask together all\n    land on the same one."
       },
+      "DogfoodConsent": {
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["allowed"],
+        "title": "DogfoodConsent",
+        "description": "Lets, or stops letting, the other players at a room seat you in its dogfood rooms.\n\nAttributes:\n  allowed: True to allow dogfooding, false to withdraw it before the next hand."
+      },
       "Error": {
         "properties": {
           "code": {
@@ -1026,13 +1139,17 @@
             },
             "type": "array",
             "title": "Seats"
+          },
+          "dogfood_winnings": {
+            "type": "integer",
+            "title": "Dogfood Winnings"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["balance", "kind", "seats"],
+        "required": ["balance", "kind", "seats", "dogfood_winnings"],
         "title": "Me",
-        "description": "The signed-in player's account.\n\nAttributes:\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips."
+        "description": "The signed-in player's account.\n\nAttributes:\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.\n  dogfood_winnings: The dogfood chips they have won over every finished\n    hand of every dogfood room, net of their losses."
       },
       "Move": {
         "properties": {
@@ -1215,13 +1332,37 @@
             },
             "type": "array",
             "title": "Stacks"
+          },
+          "dogfood_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dogfood Of"
+          },
+          "allows_dogfood": {
+            "type": "boolean",
+            "title": "Allows Dogfood"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["code", "buy_in", "session_id", "seat", "stack", "stacks"],
+        "required": [
+          "code",
+          "buy_in",
+          "session_id",
+          "seat",
+          "stack",
+          "stacks",
+          "dogfood_of",
+          "allows_dogfood"
+        ],
         "title": "RoomView",
-        "description": "A room, as the player asking sees it.\n\nAttributes:\n  code: The code players join it with.\n  buy_in: The chips a seat costs; null for a room played for nothing.\n  session_id: The id of its latest hand; null once it has closed.\n  seat: The seat the player holds in the latest hand; null when they sit it out.\n  stack: The player's chips at the table; null when they do not sit there.\n  stacks: Every stack at the table, in the order the players sat."
+        "description": "A room, as the player asking sees it.\n\nAttributes:\n  code: The code players join it with.\n  buy_in: The chips a seat costs; null for a room played for nothing.\n  session_id: The id of its latest hand; null once it has closed.\n  seat: The seat the player holds in the latest hand; null when they sit it out.\n  stack: The player's chips at the table; null when they do not sit there.\n  stacks: Every stack at the table, in the order the players sat.\n  dogfood_of: The room this dogfood room replays, for dogfood chips that\n    no account holds; null for a room played for chips or for nothing.\n  allows_dogfood: Whether the player lets others at this room seat them\n    in its dogfood rooms."
       },
       "SeatConfig": {
         "properties": {
@@ -1340,13 +1481,24 @@
             "type": "boolean",
             "title": "Taken",
             "default": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": ["seat", "controller", "config", "autoplay", "failure"],
         "title": "SeatView",
-        "description": "One seat of a session.\n\nAttributes:\n  seat: The seat index, which is the OpenSpiel player id.\n  controller: The `Controller.name` playing the seat.\n  config: The controller's settings, satisfying its `config_schema`.\n    Every viewer receives them, so they hold no secret.\n  autoplay: Whether the server plays the seat's moves as soon as it is to\n    move, rather than on an advance request. Never true for a human seat.\n  failure: Why the controller failed, or null while it plays.\n  status: Whether the controller is ready, being built, or could not be\n    built.\n  message: Why the seat is not ready, for every viewer: what the server is\n    doing while it is `preparing`, or why it is `unavailable`; null when it\n    is `ready`, and optional while it is `preparing`.\n  notice: The controller's short note about its latest choice, such as\n    something it recovered from; null when it gave none. Only the seat's\n    own viewer and omniscient viewers receive it. It has no effect on play.\n  taken: Whether a player holds the seat."
+        "description": "One seat of a session.\n\nAttributes:\n  seat: The seat index, which is the OpenSpiel player id.\n  controller: The `Controller.name` playing the seat.\n  config: The controller's settings, satisfying its `config_schema`.\n    Every viewer receives them, so they hold no secret.\n  autoplay: Whether the server plays the seat's moves as soon as it is to\n    move, rather than on an advance request. Never true for a human seat.\n  failure: Why the controller failed, or null while it plays.\n  status: Whether the controller is ready, being built, or could not be\n    built.\n  message: Why the seat is not ready, for every viewer: what the server is\n    doing while it is `preparing`, or why it is `unavailable`; null when it\n    is `ready`, and optional while it is `preparing`.\n  notice: The controller's short note about its latest choice, such as\n    something it recovered from; null when it gave none. Only the seat's\n    own viewer and omniscient viewers receive it. It has no effect on play.\n  taken: Whether a player holds the seat.\n  name: The name the holding player chose for their account; null while no\n    one holds the seat."
       },
       "SessionInfo": {
         "properties": {
@@ -1465,13 +1617,17 @@
           "stack": {
             "type": "integer",
             "title": "Stack"
+          },
+          "dogfood": {
+            "type": "boolean",
+            "title": "Dogfood"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["code", "stack"],
+        "required": ["code", "stack", "dogfood"],
         "title": "TableSeat",
-        "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table."
+        "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.\n  dogfood: Whether the stack is dogfood chips, which no account holds and\n    leaving never cashes out."
       },
       "ToMove": {
         "properties": {

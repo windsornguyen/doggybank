@@ -12,7 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import {type JSX, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {
+  type JSX,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {sessionPath} from '../app/route.ts';
 import type {
@@ -80,6 +87,12 @@ export function GamePage(props: GamePageProps): JSX.Element {
     }
   }, [entry.name, id, viewer, viewSeat]);
 
+  // Stable across renders, so a panel's effect that reads the room runs once.
+  const room = useCallback((code: string) => client.room(code), [client]);
+  const allowDogfood = useCallback(
+    (code: string, allowed: boolean) => client.allowDogfood(code, allowed),
+    [client],
+  );
   const game: Game = {
     entry,
     session,
@@ -90,6 +103,8 @@ export function GamePage(props: GamePageProps): JSX.Element {
       session.frame === null
         ? Promise.resolve(null)
         : client.odds(session.frame.session.id, viewer),
+    room,
+    allowDogfood,
   };
   return (
     <GameContext value={game}>

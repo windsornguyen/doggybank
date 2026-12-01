@@ -36,6 +36,7 @@ import {BUY_IN, defaultSession, tableSession} from './game/game-defaults.ts';
 import {sessionPath} from './app/route.ts';
 import {openRoom} from './game/game-page.tsx';
 import {DachshundHero} from './landing/dachshund-hero.tsx';
+import {FatDachshund} from './landing/fat-dachshund.tsx';
 import type {SessionClient} from './session/client.ts';
 import {ContractError} from './session/errors.ts';
 
@@ -68,6 +69,7 @@ export function PokerLobby({
         )}
       </DachshundHero>
       <JoinRoom client={client} onOpen={onOpen} />
+      <SummonDogfood client={client} onOpen={onOpen} />
       <Chips client={client} />
     </section>
   );
@@ -75,7 +77,9 @@ export function PokerLobby({
 
 // The signed-in player's chips off the tables, which a seat's buy-in comes
 // from, and each table they still sit at. A player who closed a table's tab
-// finds their stack here, to open the table again or cash out.
+// finds their stack here, to open the table again or cash out. A dogfood
+// table's stack is dogfood chips, which no account holds, so it has nothing
+// to cash out.
 function Chips({client}: {readonly client: SessionClient}): JSX.Element | null {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +108,8 @@ function Chips({client}: {readonly client: SessionClient}): JSX.Element | null {
             {me.seats.map(seat => (
               <TableRow key={seat.code}>
                 <TableCell>
-                  Table {seat.code} · {seat.stack.toLocaleString()} chips
+                  Table {seat.code} · {seat.stack.toLocaleString()}{' '}
+                  {seat.dogfood ? 'dogfood chips' : 'chips'}
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-2">
@@ -117,14 +122,16 @@ function Chips({client}: {readonly client: SessionClient}): JSX.Element | null {
                     >
                       Open
                     </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        void cashOut(seat.code);
-                      }}
-                    >
-                      Cash out
-                    </Button>
+                    {!seat.dogfood && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          void cashOut(seat.code);
+                        }}
+                      >
+                        Cash out
+                      </Button>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -133,7 +140,64 @@ function Chips({client}: {readonly client: SessionClient}): JSX.Element | null {
         </Table>
       )}
       {error !== null && <p role="alert">{error}</p>}
+      <FatDachshund winnings={me.dogfood_winnings} />
     </div>
+  );
+}
+
+// Replays a room for dogfood chips, with every player who allows dogfooding
+// there, and opens its first hand. No account's chips move.
+function SummonDogfood({
+  client,
+  onOpen,
+}: {
+  readonly client: SessionClient;
+  readonly onOpen: (frame: Frame) => void;
+}): JSX.Element {
+  const [code, setCode] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function summon(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      onOpen(await client.summon(code));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={event => {
+        void summon(event);
+      }}
+    >
+      <div className="flex gap-2">
+        <Input
+          aria-label="Room code to dogfood"
+          placeholder="Room code to dogfood"
+          maxLength={ROOM_CODE_LENGTH}
+          value={code}
+          onChange={event => {
+            setCode(event.target.value.toUpperCase());
+          }}
+        />
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={pending || code.length !== ROOM_CODE_LENGTH}
+        >
+          Dogfood
+        </Button>
+      </div>
+      {error !== null && <p role="alert">{error}</p>}
+    </form>
   );
 }
 

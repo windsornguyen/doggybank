@@ -131,6 +131,24 @@ export class SessionClient {
     return this.request('POST', `${roomPath(code)}/leave`, 'room', {});
   }
 
+  /**
+   * Lets, or stops letting, the others who played at room `code` seat this
+   * player in its dogfood rooms, and answers with the room.
+   */
+  allowDogfood(code: string, allowed: boolean): Promise<RoomView> {
+    return this.request('POST', `${roomPath(code)}/dogfood-consent`, 'room', {
+      allowed,
+    });
+  }
+
+  /**
+   * Opens a dogfood room replaying room `code` with everyone who allows it,
+   * and answers with this player's view of its first hand.
+   */
+  summon(code: string): Promise<Frame> {
+    return this.request('POST', `${roomPath(code)}/dogfood`, 'frame', {});
+  }
+
   /** The signed-in player's chips, kind, and stack at each table. */
   me(): Promise<Me> {
     return this.request('GET', '/api/me', 'me');

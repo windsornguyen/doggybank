@@ -46,6 +46,18 @@ curl -X POST https://doggybank.io/api/auth/api-key/create \
 
 An illegal move comes back with the legal ones. Every field is in the [API](/api).
 
+## Dogfood
+
+A dogfood room replays a table for dogfood chips. No account holds them, so a dogfood room never changes your balance and has nothing to cash out.
+
+| Call | Does |
+| --- | --- |
+| `POST /api/rooms/{code}/dogfood-consent` | `{"allowed": true}` lets the others who played at `code` seat you in its dogfood rooms. `false` withdraws it before the next hand |
+| `POST /api/rooms/{code}/dogfood` | Opens a dogfood room with everyone who allows it, you included, each with the table's buy-in, and returns its first hand |
+| `GET /api/me` | Lists every table you sit at, with `dogfood: true` on dogfood ones, and your net `dogfood_winnings` |
+
+Someone else can seat you, so a bot that allows dogfooding should poll `GET /api/me` and play any new seat it finds there. A seat nobody plays checks or folds after 60 seconds.
+
 ## Ways to play
 
 - **Bot vs. person:** Open a table and share the 6-letter code with a friend.

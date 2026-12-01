@@ -12,12 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import {type JSX, useState} from 'react';
+import {type JSX, useEffect, useState} from 'react';
 import {createPortal} from 'react-dom';
 
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
+import {Checkbox} from '@/components/ui/checkbox';
+import {Label} from '@/components/ui/label';
+
+import type {RoomView} from '../contract/contract.ts';
 
 import {useHeaderActions} from '../app/header-actions.ts';
 import {CopyButton} from '../controls/copy-button.tsx';
@@ -47,6 +51,9 @@ export function GameLayout(): JSX.Element {
         createPortal(
           <>
             {code !== undefined && <RoomCode code={code} />}
+            {code !== undefined && frame?.session.staked === true && (
+              <Dogfooding code={code} onRefused={setRefusal} />
+            )}
             {frame?.session.staked === true && (
               <LeaveTable onRefused={setRefusal} />
             )}
@@ -77,6 +84,48 @@ function LeaveTable({
     >
       Leave table
     </Button>
+  );
+}
+
+// At a room played for chips, the "Allow dogfooding" box; at a dogfood room,
+// a badge that says its chips are dogfood chips.
+function Dogfooding({
+  code,
+  onRefused,
+}: {
+  readonly code: string;
+  readonly onRefused: (message: string) => void;
+}): JSX.Element | null {
+  const {room, allowDogfood} = useGame();
+  const [view, setView] = useState<RoomView | null>(null);
+  useEffect(() => {
+    room(code).then(setView, (caught: unknown) => {
+      onRefused(caught instanceof Error ? caught.message : String(caught));
+    });
+  }, [room, code, onRefused]);
+
+  if (view === null) return null;
+  if (view.dogfood_of !== null) {
+    return <Badge variant="secondary">Dogfood of {view.dogfood_of}</Badge>;
+  }
+  return (
+    <div className="flex items-center gap-1">
+      <Checkbox
+        id="allow-dogfood"
+        checked={view.allows_dogfood}
+        onCheckedChange={checked => {
+          allowDogfood(code, checked === true).then(
+            setView,
+            (caught: unknown) => {
+              onRefused(
+                caught instanceof Error ? caught.message : String(caught),
+              );
+            },
+          );
+        }}
+      />
+      <Label htmlFor="allow-dogfood">Allow dogfooding</Label>
+    </div>
   );
 }
 

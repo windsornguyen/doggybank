@@ -34,6 +34,7 @@ import psycopg
 
 from doggybank_server import contract, db, errors, loader, plies, timeouts
 from doggybank_server import controllers as controllers_lib
+from doggybank_server import dogfood as dogfood_lib
 from doggybank_server import ledger as ledger_lib
 from doggybank_server import rooms as rooms_lib
 from doggybank_server import session as session_lib
@@ -214,6 +215,7 @@ class SessionStore:
         self.journal = journal
         self.chips = None if journal is None else ledger_lib.Ledger(journal.database)
         self.tables = None if journal is None else rooms_lib.Rooms(journal.database)
+        self.dogfoods = None if journal is None else dogfood_lib.Dogfood(journal.database)
         self._dealing = threading.Lock()
         self.turns = timeouts.TurnClock()
         self.hands = timeouts.HandClock(self.expire)
@@ -413,6 +415,10 @@ class SessionStore:
         if room.latest is None:
             raise errors.NotFoundError(f"The room {code!r} has closed.")
 
+        if room.origin is not None:
+            raise errors.ForbiddenError(
+                "A dogfood room seats only the players who allowed dogfooding when it opened."
+            )
         session = self.get(room.latest)
         if room.buy_in is not None:
             self.rooms().sit(code, player, rooms_lib.TABLE_SEATS)
@@ -448,6 +454,9 @@ class SessionStore:
         """
         with self._dealing:
             room = self.rooms().find(code)
+            if room.origin is not None:
+                self.dogfood().drop_withdrawn(code)
+                room = self.rooms().find(code)
             if room.buy_in is None or room.latest is None:
                 raise errors.TableNotReadyError(
                     "Only a table played for chips deals the next hand."
@@ -489,6 +498,52 @@ class SessionStore:
         latest.succeed(dealt.id)
         return dealt
 
+    def summon(self, origin: str, player: str) -> session_lib.Session:
+        """Opens a dogfood room replaying room `origin`, and deals its first hand.
+
+        Every player who allows dogfooding at `origin` is seated, the earliest
+        to allow it first, each with `origin`'s buy-in in dogfood chips. No
+        chips move between accounts.
+
+        Raises:
+          errors.NotFoundError: If no room has the code, or it has no hand to replay.
+          errors.BadRequestError: If `origin` is not played for chips.
+          errors.ForbiddenError: If `player` does not allow dogfooding at `origin`.
+          errors.TableNotReadyError: If fewer than two players allow it.
+        """
+        room = self.rooms().find(origin)
+        if room.origin is not None or room.buy_in is None:
+            raise errors.BadRequestError("Only a room played for chips can be dogfooded.")
+        if room.latest is None:
+            raise errors.NotFoundError(f"The room {origin!r} has no hand to replay.")
+        players = self.dogfood().consenting(origin)[: rooms_lib.TABLE_SEATS]
+        if player not in players:
+            raise errors.ForbiddenError("Allow dogfooding at this room before you summon it.")
+        if len(players) < 2:
+            raise errors.TableNotReadyError("Fewer than two players here allow dogfooding.")
+
+        latest = self.get(room.latest)
+        code = "".join(
+            secrets.choice(session_lib.CODE_ALPHABET) for _ in range(session_lib.CODE_LENGTH)
+        )
+        parameters = {
+            **latest.parameters,
+            "num_players": len(players),
+            "stack_sizes": " ".join([str(room.buy_in)] * len(players)),
+        }
+        controllers = [controllers_lib.Spec(contract.HUMAN, {})] * len(players)
+        session = session_lib.Session.create(
+            latest.game_name,
+            parameters,
+            chance_policy=latest.chance_policy,
+            controllers=controllers,
+            players=players,
+            code=code,
+            staked=True,
+        )
+        self.dogfood().open(code, origin=origin, stack=room.buy_in, players=players)
+        return self.keep(session, controllers, ())
+
     def leave(self, code: str, player: str) -> rooms_lib.Room:
         """Gets up from room `code`, moving `player`'s stack back to their account.
 
@@ -526,6 +581,18 @@ class SessionStore:
                 "This server keeps no database, so it seats no one for chips."
             )
         return self.tables
+
+    def dogfood(self) -> dogfood_lib.Dogfood:
+        """The dogfood consents and rooms, kept in the same database as the sessions.
+
+        Raises:
+          errors.LedgerUnavailableError: If the store keeps no database.
+        """
+        if self.dogfoods is None:
+            raise errors.LedgerUnavailableError(
+                "This server keeps no database, so it holds no dogfood rooms."
+            )
+        return self.dogfoods
 
     def find(self, code: str) -> str:
         """Returns the id of the stored session with room code `code`.

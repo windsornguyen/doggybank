@@ -14,7 +14,12 @@
 
 import {createContext, useContext} from 'react';
 
-import type {CatalogueEntry, Odds, Viewer} from '../contract/contract.ts';
+import type {
+  CatalogueEntry,
+  Odds,
+  RoomView,
+  Viewer,
+} from '../contract/contract.ts';
 import type {Session} from '../session/use-session.ts';
 
 /** What every panel of a game page shares. */
@@ -37,6 +42,13 @@ export interface Game {
    * see; null before a frame arrives.
    */
   readonly odds: () => Promise<Odds | null>;
+  /** The room `code` names, as this player sees it. */
+  readonly room: (code: string) => Promise<RoomView>;
+  /**
+   * Lets, or stops letting, the others who played at room `code` seat this
+   * player in its dogfood rooms, and answers with the room.
+   */
+  readonly allowDogfood: (code: string, allowed: boolean) => Promise<RoomView>;
 }
 
 /** The game of the page; provided by `GamePage`. */

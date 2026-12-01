@@ -52,7 +52,15 @@ class LedgerTest(absltest.TestCase):
             status, me = self.call("GET", "/api/me", player=self.newcomer)
             self.assertEqual(
                 (status, me),
-                (200, {"balance": ledger.WELCOME_GRANT, "kind": "person", "seats": []}),
+                (
+                    200,
+                    {
+                        "balance": ledger.WELCOME_GRANT,
+                        "kind": "person",
+                        "seats": [],
+                        "dogfood_winnings": 0,
+                    },
+                ),
             )
         self.assert_supply_kept()
 

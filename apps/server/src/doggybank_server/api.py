@@ -219,6 +219,8 @@ def room_view(arena: Arena, room: rooms_lib.Room, player: str) -> rooms_lib.Room
         seat=holders.index(player) if player in holders else None,
         stack=room.stack(player),
         stacks=tuple(seat.stack for seat in room.seated),
+        dogfood_of=room.origin,
+        allows_dogfood=arena.sessions.dogfood().allows(room.code, player),
     )
 
 
@@ -242,6 +244,7 @@ def get_me(arena: ArenaDep, player: Player) -> accounts.Me:
         balance=chips.balance(player),
         kind=chips.kind(player),
         seats=arena.sessions.rooms().seats(player),
+        dogfood_winnings=arena.sessions.dogfood().winnings(player),
     )
 
 
@@ -340,6 +343,22 @@ def deal_next_hand(
 def leave_room(arena: ArenaDep, code: str, player: Player) -> rooms_lib.RoomView:
     """Gets the player up from the room's table, and answers with the room."""
     return room_view(arena, arena.sessions.leave(code.upper(), player), player)
+
+
+@router.post("/rooms/{code}/dogfood-consent", summary="Allow or stop dogfooding")
+def allow_dogfood(
+    arena: ArenaDep, code: str, player: Player, body: request.DogfoodConsent
+) -> rooms_lib.RoomView:
+    """Records whether others at the room may seat the player in its dogfood rooms."""
+    arena.sessions.dogfood().allow(code.upper(), player, allowed=body.allowed)
+    return room_view(arena, arena.sessions.rooms().find(code.upper()), player)
+
+
+@router.post("/rooms/{code}/dogfood", summary="Replay a table for dogfood chips")
+def summon_dogfood(arena: ArenaDep, code: str, player: Player) -> frame_lib.Frame:
+    """Opens a dogfood room with everyone who allows it, and answers with the first hand."""
+    session = arena.sessions.summon(code.upper(), player)
+    return session.frame(seat_view(session.holders.index(player)))
 
 
 @router.get("/sessions/{id}", summary="The table as your seat sees it")

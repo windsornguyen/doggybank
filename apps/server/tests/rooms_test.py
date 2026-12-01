@@ -217,7 +217,8 @@ class RoomsTest(absltest.TestCase):
     def test_me_lists_each_seat_until_it_is_cashed_out(self) -> None:
         code, hand = self.open_room()
         self.assertEqual(
-            self.call(self.host, "GET", "/api/me")[1]["seats"], [{"code": code, "stack": BUY_IN}]
+            self.call(self.host, "GET", "/api/me")[1]["seats"],
+            [{"code": code, "stack": BUY_IN, "dogfood": False}],
         )
 
         self.move(self.guest, hand, 1, "fold")

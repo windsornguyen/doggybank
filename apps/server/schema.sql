@@ -81,3 +81,20 @@ create table if not exists poker.room_seat (
     joined_at timestamptz not null default now(),
     primary key (code, player)
 );
+
+-- A dogfood room replays room `origin` for dogfood chips. Its stacks start at
+-- `origin`'s buy-in but come from no account, so no transfer ever names it and
+-- leaving it pays nothing out.
+create table if not exists poker.dogfood_room (
+    code text primary key references poker.room on delete cascade,
+    origin text not null references poker.room on delete cascade
+);
+
+-- The players who allow dogfooding at a room: any player there may seat them in
+-- a dogfood room of it. Deleting the row withdraws it before the next hand.
+create table if not exists poker.dogfood_consent (
+    code text not null references poker.room on delete cascade,
+    player text not null,
+    granted_at timestamptz not null default now(),
+    primary key (code, player)
+);

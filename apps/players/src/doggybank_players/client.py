@@ -2,12 +2,13 @@
 
 import httpx
 
-from doggybank_server import contract, moves, request, rooms
+from doggybank_server import accounts, contract, moves, request, rooms
 from doggybank_server import frame as frame_lib
 
 FRAME = contract.adapter(frame_lib.Frame)
 TURN = contract.adapter(moves.Turn)
 ROOM = contract.adapter(rooms.RoomView)
+ME = contract.adapter(accounts.Me)
 
 
 class Player:
@@ -36,6 +37,19 @@ class Player:
     def leave(self, code: str) -> rooms.RoomView:
         """Gets up from room `code`, cashing the stack out."""
         return ROOM.validate_json(self.send("POST", f"/api/rooms/{code}/leave", {}))
+
+    def allow_dogfood(self, code: str, *, allowed: bool) -> rooms.RoomView:
+        """Lets, or stops letting, others at room `code` seat this account in its dogfood rooms."""
+        body: dict[str, contract.JsonValue] = {"allowed": allowed}
+        return ROOM.validate_json(self.send("POST", f"/api/rooms/{code}/dogfood-consent", body))
+
+    def summon(self, code: str) -> frame_lib.Frame:
+        """Opens a dogfood room replaying room `code`, with everyone who allows it."""
+        return FRAME.validate_json(self.send("POST", f"/api/rooms/{code}/dogfood", {}))
+
+    def me(self) -> accounts.Me:
+        """This account's chips, its tables, dogfood ones included, and its dogfood winnings."""
+        return ME.validate_json(self.send("GET", "/api/me"))
 
     def frame(self, session_id: str) -> frame_lib.Frame:
         """The hand as a spectator sees it."""
