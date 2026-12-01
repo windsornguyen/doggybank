@@ -14,7 +14,7 @@
 
 import {createContext, useContext} from 'react';
 
-import type {CatalogueEntry, Viewer} from '../contract/contract.ts';
+import type {CatalogueEntry, RoomView, Viewer} from '../contract/contract.ts';
 import type {Session} from '../session/use-session.ts';
 
 /** What every panel of a game page shares. */
@@ -32,6 +32,13 @@ export interface Game {
   readonly deal: () => Promise<void>;
   /** Cashes this player out of the room's table, and goes back to the lobby. */
   readonly leave: () => Promise<void>;
+  /** The room `code` names, as this player sees it. */
+  readonly room: (code: string) => Promise<RoomView>;
+  /**
+   * Lets, or stops letting, the others who played at room `code` seat this
+   * player in its dogfood rooms, and answers with the room.
+   */
+  readonly allowDogfood: (code: string, allowed: boolean) => Promise<RoomView>;
 }
 
 /** The game of the page; provided by `GamePage`. */

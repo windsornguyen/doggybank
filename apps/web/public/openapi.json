@@ -581,10 +581,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "label"
-        ],
+        "required": ["id", "label"],
         "title": "Action",
         "description": "A legal action at a position.\n\nAttributes:\n  id: The OpenSpiel action id, which a client sends to play it.\n  label: The game's text for the action."
       },
@@ -600,10 +597,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "hint"
-        ],
+        "required": ["id", "hint"],
         "title": "ActionHint",
         "description": "What a game's adapter says about one legal action, for its renderer.\n\nAttributes:\n  id: The legal action's OpenSpiel id.\n  hint: The adapter's description of the action, such as the card it plays\n    or the cells it joins."
       },
@@ -641,11 +635,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "policy",
-          "value",
-          "decided_by"
-        ],
+        "required": ["policy", "value", "decided_by"],
         "title": "BotOutput",
         "description": "What a bot said about one of its choices, beyond the action.\n\nAttributes:\n  policy: The bot's probabilities over the legal actions where it chose,\n    most probable first, each action at most once; empty when it gave\n    none. Their sum is at most 1, as a bot may give only its likeliest\n    actions. Either every entry has its action or none does.\n  value: The bot's estimate of the position's value for its seat, or null\n    when it gave none.\n  decided_by: What part of the bot made the choice, such as `network`,\n    `search`, `scripted` or `forced`; null when it did not say."
       },
@@ -666,20 +656,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "id",
-          "label",
-          "probability"
-        ],
+        "required": ["id", "label", "probability"],
         "title": "ChanceOutcome",
         "description": "A chance outcome at a chance node.\n\nAttributes:\n  id: The OpenSpiel action id, which a client sends to choose it.\n  label: The game's text for the outcome.\n  probability: The outcome's probability, in (0, 1]."
       },
       "ChancePolicy": {
         "type": "string",
-        "enum": [
-          "auto",
-          "expose"
-        ],
+        "enum": ["auto", "expose"],
         "title": "ChancePolicy",
         "description": "How chance nodes are resolved.\n\nAttributes:\n  AUTO: The server samples each outcome from a seeded generator.\n  EXPOSE: The client chooses each outcome; in a game that hides\n    information, only from the oracle view."
       },
@@ -714,11 +697,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "name",
-          "label",
-          "config_schema"
-        ],
+        "required": ["name", "label", "config_schema"],
         "title": "Controller",
         "description": "A kind of agent that can play a seat.\n\nAttributes:\n  name: The stable identifier used in requests and in `SeatView.controller`.\n  label: The human-readable name.\n  config_schema: A JSON Schema object that a seat's `config` for this\n    controller must satisfy; `{}` when it takes no settings. Each of its\n    `properties` gives a setting's `type`, `default` and constraints; a\n    setting listed in its `required` has no `default`, and a seat must be\n    given it.\n  unavailable_reason: Why the controller cannot play the session's game;\n    null when it can. A seat is never played by a controller with a\n    reason."
       },
@@ -742,10 +721,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "error",
-          "message"
-        ],
+        "required": ["error", "message"],
         "title": "ControllerFailure",
         "description": "Why a seat's controller stopped playing.\n\nAttributes:\n  error: The name of the exception the controller raised.\n  message: The exception's message; null for every viewer that is not\n    omniscient, the failing seat included, since the message may describe\n    any seat's private state."
       },
@@ -799,13 +775,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "game",
-          "parameters",
-          "seats",
-          "chance_policy",
-          "seed"
-        ],
+        "required": ["game", "parameters", "seats", "chance_policy", "seed"],
         "title": "CreateSession",
         "description": "Starts a session.\n\nAttributes:\n  game: The game's short name.\n  parameters: Game parameters; omitted ones take their defaults.\n  seats: Who plays each seat, in seat order, one per seat of the game.\n  chance_policy: How chance nodes are resolved.\n  seed: The chance generator's seed, a non-negative integer, or null for\n    the server to choose one."
       },
@@ -818,9 +788,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "after"
-        ],
+        "required": ["after"],
         "title": "Deal",
         "description": "Deals a room's next hand.\n\nAttributes:\n  after: The id of the hand the player saw finish. When the room has dealt\n    a newer one, the answer is that hand, so players who ask together all\n    land on the same one."
       },
@@ -833,9 +801,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "allowed"
-        ],
+        "required": ["allowed"],
         "title": "DogfoodConsent",
         "description": "Lets, or stops letting, the other players at a room seat you in its dogfood rooms.\n\nAttributes:\n  allowed: True to allow dogfooding, false to withdraw it before the next hand."
       },
@@ -873,10 +839,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "code",
-          "message"
-        ],
+        "required": ["code", "message"],
         "title": "Error",
         "description": "A refused request.\n\nAttributes:\n  code: Why the request was refused.\n  message: A human-readable explanation, safe to show the requester: it\n    never holds state the requester may not see.\n  seat: The seat the refusal concerns, or null.\n  ply: The index of the history entry the refusal concerns, or null."
       },
@@ -1148,12 +1111,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "seat",
-          "action",
-          "label",
-          "rewards"
-        ],
+        "required": ["seat", "action", "label", "rewards"],
         "title": "HistoryEntry",
         "description": "One action of the live game, as the viewer may see it.\n\nAttributes:\n  seat: The seat that acted, or null for a chance outcome.\n  action: The OpenSpiel action id, or null when withheld from the viewer.\n  label: The game's text for the action, or null when withheld.\n  rewards: Each seat's reward for the action, in seat order, or null when\n    withheld.\n  public_label: What every viewer may read of a withheld action, as the\n    game's adapter says, such as a card discarded face up; null when the\n    action is shown in full or wholly hidden.\n  bot_output: What the seat's controller said about the action: its\n    policy, value and what decided it. It goes with the action in full: to\n    an omniscient viewer and to the seat's own, and null for any other\n    viewer, since in a game that hides information a bot's policy, value\n    and what decided its move all follow from its hand. Null also when the\n    controller said nothing."
       },
@@ -1189,12 +1147,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "balance",
-          "kind",
-          "seats",
-          "dogfood_winnings"
-        ],
+        "required": ["balance", "kind", "seats", "dogfood_winnings"],
         "title": "Me",
         "description": "The signed-in player's account.\n\nAttributes:\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.\n  dogfood_winnings: The dogfood chips they have won over every finished\n    hand of every dogfood room, net of their losses."
       },
@@ -1228,31 +1181,17 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "kind",
-          "min",
-          "max"
-        ],
+        "required": ["kind", "min", "max"],
         "title": "Move",
         "description": "A kind of legal move.\n\nAttributes:\n  kind: fold, check, call, bet or raise.\n  min: For a call, bet or raise, the least amount it allows; null for a\n    fold or a check. A bet or raise amount is the total the seat's bet\n    rises to, and a call's is the chips it adds.\n  max: The most it allows, as `min`."
       },
       "MoveKind": {
         "type": "string",
-        "enum": [
-          "fold",
-          "check",
-          "call",
-          "bet",
-          "raise"
-        ]
+        "enum": ["fold", "check", "call", "bet", "raise"]
       },
       "MoverKind": {
         "type": "string",
-        "enum": [
-          "seat",
-          "chance",
-          "terminal"
-        ],
+        "enum": ["seat", "chance", "terminal"],
         "title": "MoverKind",
         "description": "Who acts at a position.\n\nAttributes:\n  SEAT: A seat chooses the next action.\n  CHANCE: Chance chooses the next action.\n  TERMINAL: The game is over and nobody acts."
       },
@@ -1275,9 +1214,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "title": "PlayMove",
         "description": "Plays a move by what it does, as a person or an LLM names it.\n\nAttributes:\n  kind: fold, check, call, bet or raise.\n  amount: For a bet or a raise, the total the seat's bet rises to, as the\n    seat's observation lists it. Null for the other kinds."
       },
@@ -1305,11 +1242,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "action",
-          "label",
-          "prob"
-        ],
+        "required": ["action", "label", "prob"],
         "title": "PolicyEntry",
         "description": "One action of a bot's policy, with the probability it gave it.\n\nAttributes:\n  action: The OpenSpiel action id, a legal action where the bot chose.\n    The schema's type admits null, but a history entry carries a bot\n    output only when its own action is given, and then every policy\n    entry's action is given too, so no frame holds a null one.\n  label: The game's text for the action.\n  prob: The probability the bot gave the action, in [0, 1]."
       },
@@ -1339,11 +1272,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "renderer",
-          "view",
-          "actions"
-        ],
+        "required": ["renderer", "view", "actions"],
         "title": "Presentation",
         "description": "A position as the game's adapter presents it to one viewer.\n\nAttributes:\n  renderer: The name of the client renderer that draws the view.\n  view: The adapter's view of the position, holding only what the viewer\n    may see.\n  actions: The adapter's hints for the legal actions, each naming an action\n    of the frame's `legal_actions` at most once; null exactly when the\n    frame's `legal_actions` is null."
       },
@@ -1468,21 +1397,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "controller",
-          "config",
-          "autoplay"
-        ],
+        "required": ["controller", "config", "autoplay"],
         "title": "SeatConfig",
         "description": "Who plays a seat.\n\nAttributes:\n  controller: The `Controller.name` to play the seat.\n  config: The controller's settings, satisfying its `config_schema`.\n  autoplay: Whether the server plays the seat's moves as soon as it is to\n    move. Must be false for a human seat."
       },
       "SeatStatus": {
         "type": "string",
-        "enum": [
-          "ready",
-          "preparing",
-          "unavailable"
-        ],
+        "enum": ["ready", "preparing", "unavailable"],
         "title": "SeatStatus",
         "description": "Whether a seat's controller is ready to play.\n\nAttributes:\n  READY: The controller is built and plays the seat; a human seat is always\n    ready.\n  PREPARING: The server is building the controller, which can take a while\n    (a trained model loads and warms up). The seat does not move until it\n    is ready; then autoplay goes on.\n  UNAVAILABLE: The controller could not be built, or was not built within\n    the build budget. The seat has a `failure`, so the session is paused\n    until the seat is given a controller again."
       },
@@ -1564,13 +1485,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "seat",
-          "controller",
-          "config",
-          "autoplay",
-          "failure"
-        ],
+        "required": ["seat", "controller", "config", "autoplay", "failure"],
         "title": "SeatView",
         "description": "One seat of a session.\n\nAttributes:\n  seat: The seat index, which is the OpenSpiel player id.\n  controller: The `Controller.name` playing the seat.\n  config: The controller's settings, satisfying its `config_schema`.\n    Every viewer receives them, so they hold no secret.\n  autoplay: Whether the server plays the seat's moves as soon as it is to\n    move, rather than on an advance request. Never true for a human seat.\n  failure: Why the controller failed, or null while it plays.\n  status: Whether the controller is ready, being built, or could not be\n    built.\n  message: Why the seat is not ready, for every viewer: what the server is\n    doing while it is `preparing`, or why it is `unavailable`; null when it\n    is `ready`, and optional while it is `preparing`.\n  notice: The controller's short note about its latest choice, such as\n    something it recovered from; null when it gave none. Only the seat's\n    own viewer and omniscient viewers receive it. It has no effect on play.\n  taken: Whether a player holds the seat."
       },
@@ -1678,11 +1593,7 @@
       },
       "SessionStatus": {
         "type": "string",
-        "enum": [
-          "playing",
-          "paused",
-          "terminal"
-        ],
+        "enum": ["playing", "paused", "terminal"],
         "title": "SessionStatus",
         "description": "The state of a session's live game.\n\nAttributes:\n  PLAYING: The game is in progress.\n  PAUSED: A seat's controller failed; play resumes only after an undo, a\n    reset or a change of that seat's controller. A seat whose controller\n    could not be built (`SeatStatus.UNAVAILABLE`) resumes only after a\n    change of its controller.\n  TERMINAL: The game is over."
       },
@@ -1703,11 +1614,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "code",
-          "stack",
-          "dogfood"
-        ],
+        "required": ["code", "stack", "dogfood"],
         "title": "TableSeat",
         "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.\n  dogfood: Whether the stack is dogfood chips, which no account holds and\n    leaving never cashes out."
       },
@@ -1730,9 +1637,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "title": "ToMove",
         "description": "Who acts at a position.\n\nAttributes:\n  kind: Whether a seat or chance acts, or the game is over.\n  seat: The acting seat when `kind` is `seat`, otherwise null."
       },
@@ -1842,19 +1747,13 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "kind"
-        ],
+        "required": ["kind"],
         "title": "Viewer",
         "description": "The audience a frame is built for.\n\nAttributes:\n  kind: Whether the viewer holds a seat, watches, or sees everything.\n  seat: The viewer's seat when `kind` is `seat`, otherwise null."
       },
       "ViewerKind": {
         "type": "string",
-        "enum": [
-          "seat",
-          "spectator",
-          "oracle"
-        ],
+        "enum": ["seat", "spectator", "oracle"],
         "title": "ViewerKind",
         "description": "Who a frame is built for.\n\nAttributes:\n  SEAT: A player, who sees what that player may observe.\n  SPECTATOR: A watcher in no seat, who sees only public state.\n  ORACLE: An omniscient observer, who sees the full state."
       }
