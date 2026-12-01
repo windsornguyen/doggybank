@@ -12,10 +12,13 @@ class TableSeat:
     Attributes:
       code: The room's code.
       stack: The player's chips at its table.
+      dogfood: Whether the stack is dogfood chips, which no account holds and
+        leaving never cashes out.
     """
 
     code: str
     stack: int
+    dogfood: bool
 
 
 @pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)
@@ -27,11 +30,14 @@ class Me:
       kind: person, internal or test, from their listing; null for none.
       seats: Every table they sit at, the earliest first, so a player who
         closed the tab finds their chips.
+      dogfood_winnings: The dogfood chips they have won over every finished
+        hand of every dogfood room, net of their losses.
     """
 
     balance: int
     kind: str | None
     seats: tuple[TableSeat, ...]
+    dogfood_winnings: int
 
 
 @pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)

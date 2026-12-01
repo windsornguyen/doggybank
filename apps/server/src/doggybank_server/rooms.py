@@ -33,12 +33,14 @@ class Room:
       buy_in: The chips a seat costs; None for a room played for nothing.
       seated: The players at the table, in the order they sat.
       hands: The ids of its hands, the latest last.
+      origin: The room a dogfood room replays; None for any other room.
     """
 
     code: str
     buy_in: int | None
     seated: tuple[Seated, ...]
     hands: tuple[str, ...]
+    origin: str | None = None
 
     @property
     def latest(self) -> str | None:
@@ -61,6 +63,10 @@ class RoomView:
       seat: The seat the player holds in the latest hand; null when they sit it out.
       stack: The player's chips at the table; null when they do not sit there.
       stacks: Every stack at the table, in the order the players sat.
+      dogfood_of: The room this dogfood room replays, for dogfood chips that
+        no account holds; null for a room played for chips or for nothing.
+      allows_dogfood: Whether the player lets others at this room seat them
+        in its dogfood rooms.
     """
 
     code: str
@@ -69,6 +75,8 @@ class RoomView:
     seat: int | None
     stack: int | None
     stacks: tuple[int, ...]
+    dogfood_of: str | None
+    allows_dogfood: bool
 
 
 class Rooms:
@@ -104,7 +112,9 @@ class Rooms:
         with self.database.lock:
             connection = self.database.connection
             row = connection.execute(
-                "select buy_in from poker.room where code = %s", (code,)
+                "select r.buy_in, d.origin from poker.room r"
+                " left join poker.dogfood_room d on d.code = r.code where r.code = %s",
+                (code,),
             ).fetchone()
             if row is None:
                 raise errors.NotFoundError(f"There is no room {code!r}.")
@@ -117,17 +127,23 @@ class Rooms:
                 "select id from poker.session where code = %s order by created_at", (code,)
             ).fetchall()
         return Room(
-            code, row[0], tuple(Seated(*seat) for seat in seated), tuple(h for (h,) in hands)
+            code,
+            row[0],
+            tuple(Seated(*seat) for seat in seated),
+            tuple(h for (h,) in hands),
+            origin=row[1],
         )
 
     def seats(self, player: str) -> tuple[accounts.TableSeat, ...]:
         """Every table `player` sits at, and their stack there, the earliest first."""
         with self.database.lock:
             rows = self.database.connection.execute(
-                "select code, stack from poker.room_seat where player = %s order by joined_at",
+                "select s.code, s.stack, d.origin is not null from poker.room_seat s"
+                " left join poker.dogfood_room d on d.code = s.code"
+                " where s.player = %s order by s.joined_at",
                 (player,),
             ).fetchall()
-        return tuple(accounts.TableSeat(code, stack) for code, stack in rows)
+        return tuple(accounts.TableSeat(code, stack, dogfood) for code, stack, dogfood in rows)
 
     def sit(self, code: str, player: str, seats: int) -> None:
         """Buys `player` a seat at room `code`, unless they already have one.
@@ -165,7 +181,9 @@ class Rooms:
         )
 
     def leave(self, code: str, player: str) -> None:
-        """Moves `player`'s stack at room `code` back to their account, and frees the seat.
+        """Frees `player`'s seat at room `code`, moving their stack back to their account.
+
+        A dogfood room's stack is dogfood chips, so leaving it moves nothing.
 
         Raises:
           NotFoundError: If the player does not sit at the room.
@@ -179,7 +197,10 @@ class Rooms:
             if row is None:
                 raise errors.NotFoundError("You do not sit at this table.")
 
-            if row[0] > 0:
+            dogfood = connection.execute(
+                "select 1 from poker.dogfood_room where code = %s", (code,)
+            ).fetchone()
+            if row[0] > 0 and dogfood is None:
                 ledger.transfer(
                     connection, ledger.room_account(code), player, row[0], ledger.Reason.CASH_OUT
                 )

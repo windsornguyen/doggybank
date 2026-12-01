@@ -523,6 +523,19 @@
       ],
       "type": "object"
     },
+    "DogfoodConsent": {
+      "additionalProperties": false,
+      "description": "Lets, or stops letting, the other players at a room seat you in its dogfood rooms.\n\nAttributes:\n  allowed: True to allow dogfooding, false to withdraw it before the next hand.",
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowed"
+      ],
+      "type": "object"
+    },
     "Dynamics": {
       "description": "How players move, as the game declares it.\n\nAttributes:\n  SEQUENTIAL: One player acts at a time.\n  SIMULTANEOUS: Players act together; served through the turn-based wrapper.\n  MEAN_FIELD: A mean-field game.",
       "enum": [
@@ -889,7 +902,7 @@
     },
     "Me": {
       "additionalProperties": false,
-      "description": "The signed-in player's account.\n\nAttributes:\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.",
+      "description": "The signed-in player's account.\n\nAttributes:\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.\n  dogfood_winnings: The dogfood chips they have won over every finished\n    hand of every dogfood room, net of their losses.",
       "properties": {
         "balance": {
           "type": "integer"
@@ -909,12 +922,16 @@
             "$ref": "#/$defs/TableSeat"
           },
           "type": "array"
+        },
+        "dogfood_winnings": {
+          "type": "integer"
         }
       },
       "required": [
         "balance",
         "kind",
-        "seats"
+        "seats",
+        "dogfood_winnings"
       ],
       "type": "object"
     },
@@ -1196,7 +1213,7 @@
     },
     "RoomView": {
       "additionalProperties": false,
-      "description": "A room, as the player asking sees it.\n\nAttributes:\n  code: The code players join it with.\n  buy_in: The chips a seat costs; null for a room played for nothing.\n  session_id: The id of its latest hand; null once it has closed.\n  seat: The seat the player holds in the latest hand; null when they sit it out.\n  stack: The player's chips at the table; null when they do not sit there.\n  stacks: Every stack at the table, in the order the players sat.",
+      "description": "A room, as the player asking sees it.\n\nAttributes:\n  code: The code players join it with.\n  buy_in: The chips a seat costs; null for a room played for nothing.\n  session_id: The id of its latest hand; null once it has closed.\n  seat: The seat the player holds in the latest hand; null when they sit it out.\n  stack: The player's chips at the table; null when they do not sit there.\n  stacks: Every stack at the table, in the order the players sat.\n  dogfood_of: The room this dogfood room replays, for dogfood chips that\n    no account holds; null for a room played for chips or for nothing.\n  allows_dogfood: Whether the player lets others at this room seat them\n    in its dogfood rooms.",
       "properties": {
         "code": {
           "type": "string"
@@ -1246,6 +1263,19 @@
             "type": "integer"
           },
           "type": "array"
+        },
+        "dogfood_of": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allows_dogfood": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -1254,7 +1284,9 @@
         "session_id",
         "seat",
         "stack",
-        "stacks"
+        "stacks",
+        "dogfood_of",
+        "allows_dogfood"
       ],
       "type": "object"
     },
@@ -1517,18 +1549,22 @@
     },
     "TableSeat": {
       "additionalProperties": false,
-      "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.",
+      "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.\n  dogfood: Whether the stack is dogfood chips, which no account holds and\n    leaving never cashes out.",
       "properties": {
         "code": {
           "type": "string"
         },
         "stack": {
           "type": "integer"
+        },
+        "dogfood": {
+          "type": "boolean"
         }
       },
       "required": [
         "code",
-        "stack"
+        "stack",
+        "dogfood"
       ],
       "type": "object"
     },

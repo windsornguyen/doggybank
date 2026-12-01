@@ -445,6 +445,17 @@ export const Deal = z.object({
 export type Deal = z.infer<typeof Deal>;
 
 /**
+ * Lets, or stops letting, the other players at a room seat you in its dogfood rooms.
+ *
+ * Attributes:
+ *   allowed: True to allow dogfooding, false to withdraw it before the next hand.
+ */
+export const DogfoodConsent = z.object({
+  allowed: z.boolean(),
+});
+export type DogfoodConsent = z.infer<typeof DogfoodConsent>;
+
+/**
  * Why a request was refused.
  *
  * Attributes:
@@ -808,10 +819,13 @@ export type Health = z.infer<typeof Health>;
  * Attributes:
  *   code: The room's code.
  *   stack: The player's chips at its table.
+ *   dogfood: Whether the stack is dogfood chips, which no account holds and
+ *     leaving never cashes out.
  */
 export const TableSeat = z.object({
   code: z.string(),
   stack: z.int(),
+  dogfood: z.boolean(),
 });
 export type TableSeat = z.infer<typeof TableSeat>;
 
@@ -823,11 +837,14 @@ export type TableSeat = z.infer<typeof TableSeat>;
  *   kind: person, internal or test, from their listing; null for none.
  *   seats: Every table they sit at, the earliest first, so a player who
  *     closed the tab finds their chips.
+ *   dogfood_winnings: The dogfood chips they have won over every finished
+ *     hand of every dogfood room, net of their losses.
  */
 export const Me = z.object({
   balance: z.int(),
   kind: z.string().nullable(),
   seats: z.array(TableSeat),
+  dogfood_winnings: z.int(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -887,6 +904,10 @@ export type Reset = z.infer<typeof Reset>;
  *   seat: The seat the player holds in the latest hand; null when they sit it out.
  *   stack: The player's chips at the table; null when they do not sit there.
  *   stacks: Every stack at the table, in the order the players sat.
+ *   dogfood_of: The room this dogfood room replays, for dogfood chips that
+ *     no account holds; null for a room played for chips or for nothing.
+ *   allows_dogfood: Whether the player lets others at this room seat them
+ *     in its dogfood rooms.
  */
 export const RoomView = z.object({
   code: z.string(),
@@ -895,6 +916,8 @@ export const RoomView = z.object({
   seat: z.int().nullable(),
   stack: z.int().nullable(),
   stacks: z.array(z.int()),
+  dogfood_of: z.string().nullable(),
+  allows_dogfood: z.boolean(),
 });
 export type RoomView = z.infer<typeof RoomView>;
 

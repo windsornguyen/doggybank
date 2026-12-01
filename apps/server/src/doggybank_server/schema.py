@@ -75,6 +75,7 @@ type RequestBody = (
     | request.Grant
     | request.SetBalance
     | request.Deal
+    | request.DogfoodConsent
 )
 
 
