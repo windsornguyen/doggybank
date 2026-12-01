@@ -2,13 +2,14 @@
  * Licensed under the Apache License, Version 2.0.
  */
 
-/* The cookie dachshund in the page's bottom right corner, which opens the panel. */
+/* The cookie dachshund in the page's bottom right corner, which opens the
+ * panel. It is one fifteenth of the viewport's height. */
 .dogfood-pocket__button:not([aria-disabled='true']) {
   position: fixed;
   right: 16px;
   bottom: 16px;
   z-index: 40;
-  width: 112px;
+  height: calc(100dvh / 15);
   padding: 0;
   border: 0;
   background: none;
@@ -30,8 +31,8 @@
   display: block;
   /* The drawing is on white; multiply drops the white into the page. */
   mix-blend-mode: multiply;
-  width: 100%;
-  height: auto;
+  width: auto;
+  height: 100%;
 }
 
 /* The side panel: the page's full height on the right, above the tables. */
