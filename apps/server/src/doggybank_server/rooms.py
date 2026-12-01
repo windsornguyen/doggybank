@@ -9,12 +9,28 @@ the room's account always holds exactly the sum of its stacks.
 import dataclasses
 import threading
 
+import psycopg
 import pydantic.dataclasses
 
 from doggybank_server import accounts, contract, db, errors, ledger
 
 # A full ring game, as casinos seat hold'em.
 TABLE_SEATS = 9
+
+
+def opponent_ids(connection: psycopg.Connection, code: str, player: str) -> tuple[str, ...]:
+    """Everyone but `player` who played at room `code` or sits there, first to arrive first."""
+    rows = connection.execute(
+        "select p.player from ("
+        "  select s.player, x.created_at as arrived from poker.seat s"
+        "  join poker.session x on x.id = s.session_id"
+        "  where x.code = %s and s.player is not null"
+        "  union all"
+        "  select player, joined_at from poker.room_seat where code = %s"
+        ") p where p.player <> %s group by p.player order by min(p.arrived), p.player",
+        (code, code, player),
+    ).fetchall()
+    return tuple(opponent for (opponent,) in rows)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -165,16 +181,26 @@ class Rooms:
             origin=row[1],
         )
 
+    def name(self, player: str) -> str | None:
+        """The name `player` chose at sign-up; None for an account without one."""
+        return self.database.names([player]).get(player)
+
     def seats(self, player: str) -> tuple[accounts.TableSeat, ...]:
-        """Every table `player` sits at, and their stack there, the earliest first."""
+        """Every table `player` sits at, their stack and opponents there, the earliest first."""
         with self.database.lock:
-            rows = self.database.connection.execute(
+            connection = self.database.connection
+            rows = connection.execute(
                 "select s.code, s.stack, d.origin is not null from poker.room_seat s"
                 " left join poker.dogfood_room d on d.code = s.code"
                 " where s.player = %s order by s.joined_at",
                 (player,),
             ).fetchall()
-        return tuple(accounts.TableSeat(code, stack, dogfood) for code, stack, dogfood in rows)
+            opponents = {code: opponent_ids(connection, code, player) for code, _, _ in rows}
+        named = self.database.names([o for ids in opponents.values() for o in ids])
+        return tuple(
+            accounts.TableSeat(code, stack, dogfood, tuple(named.get(o) for o in opponents[code]))
+            for code, stack, dogfood in rows
+        )
 
     def sit(self, code: str, player: str, seats: int) -> None:
         """Buys `player` a seat at room `code`, unless they already have one.

@@ -17,6 +17,7 @@ import * as z from 'zod';
 import {
   Accounts,
   Catalogue,
+  DogfoodPanel,
   Error as ErrorBody,
   Frame,
   Health,
@@ -35,6 +36,7 @@ export interface Bodies {
   room: RoomView;
   accounts: Accounts;
   odds: Odds;
+  dogfood: DogfoodPanel;
 }
 
 // Compiled once: every response and every pushed frame takes the fast path.
@@ -46,6 +48,7 @@ const BODIES: {[K in keyof Bodies]: z.ZodType<Bodies[K]>} = {
   room: z.compile(RoomView),
   accounts: z.compile(Accounts),
   odds: z.compile(Odds),
+  dogfood: z.compile(DogfoodPanel),
 };
 const NAMES: Record<keyof Bodies, string> = {
   frame: 'Frame',
@@ -55,6 +58,7 @@ const NAMES: Record<keyof Bodies, string> = {
   room: 'RoomView',
   accounts: 'Accounts',
   odds: 'Odds',
+  dogfood: 'DogfoodPanel',
 };
 const ERROR_BODY = z.compile(ErrorBody);
 

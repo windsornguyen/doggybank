@@ -89,10 +89,6 @@ export function GamePage(props: GamePageProps): JSX.Element {
 
   // Stable across renders, so a panel's effect that reads the room runs once.
   const room = useCallback((code: string) => client.room(code), [client]);
-  const allowDogfood = useCallback(
-    (code: string, allowed: boolean) => client.allowDogfood(code, allowed),
-    [client],
-  );
   const game: Game = {
     entry,
     session,
@@ -104,7 +100,6 @@ export function GamePage(props: GamePageProps): JSX.Element {
         ? Promise.resolve(null)
         : client.odds(session.frame.session.id, viewer),
     room,
-    allowDogfood,
   };
   return (
     <GameContext value={game}>

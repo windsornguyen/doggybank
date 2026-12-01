@@ -287,6 +287,40 @@
         }
       }
     },
+    "/api/dogfood": {
+      "get": {
+        "summary": "Your dogfood tables, winnings and rooms",
+        "description": "Answers with the player's dogfood tables, net winnings and the rooms they can allow.",
+        "operationId": "getDogfood",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DogfoodPanel"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "A refusal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
     "/api/rooms/{code}/dogfood-consent": {
       "post": {
         "summary": "Allow or stop dogfooding",
@@ -805,6 +839,64 @@
         "title": "DogfoodConsent",
         "description": "Lets, or stops letting, the other players at a room seat you in its dogfood rooms.\n\nAttributes:\n  allowed: True to allow dogfooding, false to withdraw it before the next hand."
       },
+      "DogfoodOrigin": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "opponents": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Opponents"
+          },
+          "allowed": {
+            "type": "boolean",
+            "title": "Allowed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["code", "opponents", "allowed"],
+        "title": "DogfoodOrigin",
+        "description": "A room played for chips that the player may allow dogfooding at.\n\nAttributes:\n  code: The room's code.\n  opponents: The names of everyone else who played or sits there, the\n    first to arrive first; null for an account without a name.\n  allowed: Whether the player allows dogfooding there."
+      },
+      "DogfoodPanel": {
+        "properties": {
+          "winnings": {
+            "type": "integer",
+            "title": "Winnings"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/TableSeat"
+            },
+            "type": "array",
+            "title": "Tables"
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/DogfoodOrigin"
+            },
+            "type": "array",
+            "title": "Origins"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["winnings", "tables", "origins"],
+        "title": "DogfoodPanel",
+        "description": "Everything about dogfood for the signed-in player.\n\nAttributes:\n  winnings: Their net dogfood chips over every finished dogfood hand.\n  tables: The dogfood tables they sit at, the earliest first.\n  origins: The rooms played for chips where they played a hand, the latest\n    played first, at most `ORIGINS_SHOWN`."
+      },
       "Error": {
         "properties": {
           "code": {
@@ -1118,6 +1210,17 @@
       "JsonValue": {},
       "Me": {
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "balance": {
             "type": "integer",
             "title": "Balance"
@@ -1147,9 +1250,9 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["balance", "kind", "seats", "dogfood_winnings"],
+        "required": ["name", "balance", "kind", "seats", "dogfood_winnings"],
         "title": "Me",
-        "description": "The signed-in player's account.\n\nAttributes:\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.\n  dogfood_winnings: The dogfood chips they have won over every finished\n    hand of every dogfood room, net of their losses."
+        "description": "The signed-in player's account.\n\nAttributes:\n  name: The name they chose at sign-up; null for an account without one.\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.\n  dogfood_winnings: The dogfood chips they have won over every finished\n    hand of every dogfood room, net of their losses."
       },
       "Move": {
         "properties": {
@@ -1621,13 +1724,27 @@
           "dogfood": {
             "type": "boolean",
             "title": "Dogfood"
+          },
+          "opponents": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Opponents"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["code", "stack", "dogfood"],
+        "required": ["code", "stack", "dogfood", "opponents"],
         "title": "TableSeat",
-        "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.\n  dogfood: Whether the stack is dogfood chips, which no account holds and\n    leaving never cashes out."
+        "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.\n  dogfood: Whether the stack is dogfood chips, which no account holds and\n    leaving never cashes out.\n  opponents: The names of everyone else who played or sits at the table,\n    the first to arrive first; null for an account without a name."
       },
       "ToMove": {
         "properties": {

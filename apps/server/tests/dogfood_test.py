@@ -136,12 +136,38 @@ class DogfoodTest(absltest.TestCase):
 
         guest_me = self.ok(self.guest, "GET", "/api/me")
         host_me = self.ok(self.host, "GET", "/api/me")
-        self.assertIn(
-            {"code": code, "stack": guest_me["seats"][0]["stack"], "dogfood": True},
-            guest_me["seats"],
+        (dogfood_seat,) = [seat for seat in guest_me["seats"] if seat["code"] == code]
+        self.assertEqual(
+            (dogfood_seat["dogfood"], dogfood_seat["opponents"]),
+            (True, [self.account_name(self.host)]),
         )
         self.assertEqual(guest_me["dogfood_winnings"] + host_me["dogfood_winnings"], 0)
         self.assertNotEqual(guest_me["dogfood_winnings"], 0)
+
+    def test_the_panel_lists_dogfood_tables_and_rooms_to_allow(self) -> None:
+        panel = self.ok(self.guest, "GET", "/api/dogfood")
+        self.assertEqual(
+            panel,
+            {
+                "winnings": 0,
+                "tables": [],
+                "origins": [
+                    {
+                        "code": self.origin,
+                        "opponents": [self.account_name(self.host)],
+                        "allowed": False,
+                    }
+                ],
+            },
+        )
+
+        code = self.summon()["session"]["code"]
+        panel = self.ok(self.guest, "GET", "/api/dogfood")
+        self.assertEqual([table["code"] for table in panel["tables"]], [code])
+        self.assertEqual(
+            [(origin["code"], origin["allowed"]) for origin in panel["origins"]],
+            [(self.origin, True)],
+        )
 
     def test_summoning_needs_two_players_who_allow_it(self) -> None:
         self.allow(self.host, self.origin, allowed=True)
@@ -189,6 +215,11 @@ class DogfoodTest(absltest.TestCase):
         status, refused = self.call(self.host, "POST", f"/api/rooms/{code}/deal", {"after": hand})
         self.assertEqual((status, refused["code"]), (409, "table_not_ready"))
         self.assertIsNone(self.ok(self.guest, "GET", f"/api/rooms/{code}")["stack"])
+
+    def account_name(self, player: str) -> str:
+        (row,) = self.cluster.query('select name from auth."user" where id = %s', player)
+        assert isinstance(row[0], str)
+        return row[0]
 
 
 if __name__ == "__main__":

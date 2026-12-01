@@ -1,0 +1,71 @@
+/* Copyright 2026 Doggybank contributors
+ * Licensed under the Apache License, Version 2.0.
+ */
+
+/* The cookie dachshund in the page's bottom right corner, which opens the panel. */
+.dogfood-pocket__button:not([aria-disabled='true']) {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: 112px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 150ms ease-out;
+}
+
+.dogfood-pocket__button:not([aria-disabled='true']):hover {
+  transform: translateY(-2px);
+}
+
+.dogfood-pocket__button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.dogfood-pocket__button img {
+  display: block;
+  /* The drawing is on white; multiply drops the white into the page. */
+  mix-blend-mode: multiply;
+  width: 100%;
+  height: auto;
+}
+
+/* The side panel: the page's full height on the right, above the tables. */
+.dogfood-pocket__panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(400px, 100vw);
+  padding: 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+
+.dogfood-pocket__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.dogfood-pocket__heading {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dogfood-pocket__button {
+    transition: none;
+  }
+}

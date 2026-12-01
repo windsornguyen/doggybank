@@ -51,6 +51,7 @@ from doggybank_server import (
     timeouts,
 )
 from doggybank_server import catalogue as catalogue_lib
+from doggybank_server import dogfood as dogfood_lib
 from doggybank_server import frame as frame_lib
 from doggybank_server import health as health_lib
 from doggybank_server import ledger as ledger_lib
@@ -241,6 +242,7 @@ def get_me(arena: ArenaDep, player: Player) -> accounts.Me:
     """Answers with the signed-in player's balance, kind and seats."""
     chips = arena.sessions.ledger()
     return accounts.Me(
+        name=arena.sessions.rooms().name(player),
         balance=chips.balance(player),
         kind=chips.kind(player),
         seats=arena.sessions.rooms().seats(player),
@@ -343,6 +345,17 @@ def deal_next_hand(
 def leave_room(arena: ArenaDep, code: str, player: Player) -> rooms_lib.RoomView:
     """Gets the player up from the room's table, and answers with the room."""
     return room_view(arena, arena.sessions.leave(code.upper(), player), player)
+
+
+@router.get("/dogfood", summary="Your dogfood tables, winnings and rooms")
+def get_dogfood(arena: ArenaDep, player: Player) -> dogfood_lib.DogfoodPanel:
+    """Answers with the player's dogfood tables, net winnings and the rooms they can allow."""
+    seats = arena.sessions.rooms().seats(player)
+    return dogfood_lib.DogfoodPanel(
+        winnings=arena.sessions.dogfood().winnings(player),
+        tables=tuple(seat for seat in seats if seat.dogfood),
+        origins=arena.sessions.dogfood().origins(player),
+    )
 
 
 @router.post("/rooms/{code}/dogfood-consent", summary="Allow or stop dogfooding")
