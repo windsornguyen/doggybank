@@ -55,6 +55,7 @@ class LedgerTest(absltest.TestCase):
                 (
                     200,
                     {
+                        "name": self.account_name(self.newcomer),
                         "balance": ledger.WELCOME_GRANT,
                         "kind": "person",
                         "seats": [],
@@ -127,6 +128,11 @@ class LedgerTest(absltest.TestCase):
 
         status, refused = self.call("GET", "/api/admin/accounts")
         self.assertEqual((status, refused["code"]), (401, "unauthorized"))
+
+    def account_name(self, player: str) -> str:
+        (row,) = self.cluster.query('select name from auth."user" where id = %s', player)
+        assert isinstance(row[0], str)
+        return row[0]
 
 
 if __name__ == "__main__":

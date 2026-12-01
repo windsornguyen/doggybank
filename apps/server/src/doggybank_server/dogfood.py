@@ -8,7 +8,45 @@ transfer ever names a dogfood room, so the ledger cannot tell one was played.
 
 from collections.abc import Sequence
 
-from doggybank_server import db, errors
+import pydantic.dataclasses
+
+from doggybank_server import accounts, contract, db, errors, rooms
+
+# The rooms the dogfood panel lists, the latest played first. Older rooms keep
+# their consent; only the list is cut.
+ORIGINS_SHOWN = 20
+
+
+@pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)
+class Origin:
+    """A room played for chips that the player may allow dogfooding at.
+
+    Attributes:
+      code: The room's code.
+      opponents: The names of everyone else who played or sits there, the
+        first to arrive first; null for an account without a name.
+      allowed: Whether the player allows dogfooding there.
+    """
+
+    code: str
+    opponents: tuple[str | None, ...]
+    allowed: bool
+
+
+@pydantic.dataclasses.dataclass(frozen=True, config=contract.CONFIG)
+class Panel:
+    """Everything about dogfood for the signed-in player.
+
+    Attributes:
+      winnings: Their net dogfood chips over every finished dogfood hand.
+      tables: The dogfood tables they sit at, the earliest first.
+      origins: The rooms played for chips where they played a hand, the latest
+        played first, at most `ORIGINS_SHOWN`.
+    """
+
+    winnings: int
+    tables: tuple[accounts.TableSeat, ...]
+    origins: tuple[Origin, ...]
 
 
 class Dogfood:
@@ -112,6 +150,27 @@ class Dogfood:
             ).fetchone()
         assert row is not None, "an aggregate without group by returns one row"
         return int(row[0])
+
+    def origins(self, player: str) -> tuple[Origin, ...]:
+        """The rooms for chips where `player` played a hand, the latest played first."""
+        with self.database.lock:
+            connection = self.database.connection
+            rows = connection.execute(
+                "select x.code, exists (select 1 from poker.dogfood_consent c"
+                "  where c.code = x.code and c.player = %s)"
+                " from poker.seat s join poker.session x on x.id = s.session_id"
+                " join poker.room r on r.code = x.code"
+                " where s.player = %s and r.buy_in is not null"
+                " and not exists (select 1 from poker.dogfood_room d where d.code = x.code)"
+                " group by x.code order by max(x.created_at) desc, x.code limit %s",
+                (player, player, ORIGINS_SHOWN),
+            ).fetchall()
+            opponents = {code: rooms.opponent_ids(connection, code, player) for code, _ in rows}
+        named = self.database.names([o for ids in opponents.values() for o in ids])
+        return tuple(
+            Origin(code, tuple(named.get(o) for o in opponents[code]), allowed)
+            for code, allowed in rows
+        )
 
     def _is_dogfood(self, code: str) -> bool:
         row = self.database.connection.execute(

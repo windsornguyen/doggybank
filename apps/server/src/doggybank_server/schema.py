@@ -27,6 +27,7 @@ from doggybank_server import (
     accounts,
     catalogue,
     contract,
+    dogfood,
     errors,
     frame,
     health,
@@ -63,6 +64,7 @@ type ResponseBody = (
     | accounts.Me
     | accounts.Accounts
     | rooms.RoomView
+    | dogfood.Panel
     | moves.Turn
     | odds.Odds
 )

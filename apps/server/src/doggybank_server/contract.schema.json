@@ -28,6 +28,9 @@
       "$ref": "#/$defs/RoomView"
     },
     {
+      "$ref": "#/$defs/Panel"
+    },
+    {
       "$ref": "#/$defs/Turn"
     },
     {
@@ -905,8 +908,18 @@
     },
     "Me": {
       "additionalProperties": false,
-      "description": "The signed-in player's account.\n\nAttributes:\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.\n  dogfood_winnings: The dogfood chips they have won over every finished\n    hand of every dogfood room, net of their losses.",
+      "description": "The signed-in player's account.\n\nAttributes:\n  name: The name they chose at sign-up; null for an account without one.\n  balance: The chips they hold off the tables.\n  kind: person, internal or test, from their listing; null for none.\n  seats: Every table they sit at, the earliest first, so a player who\n    closed the tab finds their chips.\n  dogfood_winnings: The dogfood chips they have won over every finished\n    hand of every dogfood room, net of their losses.",
       "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "balance": {
           "type": "integer"
         },
@@ -931,6 +944,7 @@
         }
       },
       "required": [
+        "name",
         "balance",
         "kind",
         "seats",
@@ -1005,6 +1019,64 @@
       },
       "required": [
         "streets"
+      ],
+      "type": "object"
+    },
+    "Origin": {
+      "additionalProperties": false,
+      "description": "A room played for chips that the player may allow dogfooding at.\n\nAttributes:\n  code: The room's code.\n  opponents: The names of everyone else who played or sits there, the\n    first to arrive first; null for an account without a name.\n  allowed: Whether the player allows dogfooding there.",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "opponents": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "opponents",
+        "allowed"
+      ],
+      "type": "object"
+    },
+    "Panel": {
+      "additionalProperties": false,
+      "description": "Everything about dogfood for the signed-in player.\n\nAttributes:\n  winnings: Their net dogfood chips over every finished dogfood hand.\n  tables: The dogfood tables they sit at, the earliest first.\n  origins: The rooms played for chips where they played a hand, the latest\n    played first, at most `ORIGINS_SHOWN`.",
+      "properties": {
+        "winnings": {
+          "type": "integer"
+        },
+        "tables": {
+          "items": {
+            "$ref": "#/$defs/TableSeat"
+          },
+          "type": "array"
+        },
+        "origins": {
+          "items": {
+            "$ref": "#/$defs/Origin"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "winnings",
+        "tables",
+        "origins"
       ],
       "type": "object"
     },
@@ -1606,7 +1678,7 @@
     },
     "TableSeat": {
       "additionalProperties": false,
-      "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.\n  dogfood: Whether the stack is dogfood chips, which no account holds and\n    leaving never cashes out.",
+      "description": "A table a player sits at, and the chips in front of them there.\n\nAttributes:\n  code: The room's code.\n  stack: The player's chips at its table.\n  dogfood: Whether the stack is dogfood chips, which no account holds and\n    leaving never cashes out.\n  opponents: The names of everyone else who played or sits at the table,\n    the first to arrive first; null for an account without a name.",
       "properties": {
         "code": {
           "type": "string"
@@ -1616,12 +1688,26 @@
         },
         "dogfood": {
           "type": "boolean"
+        },
+        "opponents": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
         }
       },
       "required": [
         "code",
         "stack",
-        "dogfood"
+        "dogfood",
+        "opponents"
       ],
       "type": "object"
     },

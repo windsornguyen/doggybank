@@ -218,7 +218,14 @@ class RoomsTest(absltest.TestCase):
         code, hand = self.open_room()
         self.assertEqual(
             self.call(self.host, "GET", "/api/me")[1]["seats"],
-            [{"code": code, "stack": BUY_IN, "dogfood": False}],
+            [
+                {
+                    "code": code,
+                    "stack": BUY_IN,
+                    "dogfood": False,
+                    "opponents": [self.account_name(self.guest)],
+                }
+            ],
         )
 
         self.move(self.guest, hand, 1, "fold")
@@ -264,6 +271,11 @@ class RoomsTest(absltest.TestCase):
         self.assertEqual(
             self.cluster.query("select sum(balance) from poker.account"), [(ledger.SUPPLY,)]
         )
+
+    def account_name(self, player: str) -> str:
+        (row,) = self.cluster.query('select name from auth."user" where id = %s', player)
+        assert isinstance(row[0], str)
+        return row[0]
 
 
 if __name__ == "__main__":

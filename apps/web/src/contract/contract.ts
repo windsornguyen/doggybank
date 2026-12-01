@@ -824,11 +824,14 @@ export type Health = z.infer<typeof Health>;
  *   stack: The player's chips at its table.
  *   dogfood: Whether the stack is dogfood chips, which no account holds and
  *     leaving never cashes out.
+ *   opponents: The names of everyone else who played or sits at the table,
+ *     the first to arrive first; null for an account without a name.
  */
 export const TableSeat = z.object({
   code: z.string(),
   stack: z.int(),
   dogfood: z.boolean(),
+  opponents: z.array(z.string().nullable()),
 });
 export type TableSeat = z.infer<typeof TableSeat>;
 
@@ -836,6 +839,7 @@ export type TableSeat = z.infer<typeof TableSeat>;
  * The signed-in player's account.
  *
  * Attributes:
+ *   name: The name they chose at sign-up; null for an account without one.
  *   balance: The chips they hold off the tables.
  *   kind: person, internal or test, from their listing; null for none.
  *   seats: Every table they sit at, the earliest first, so a player who
@@ -844,6 +848,7 @@ export type TableSeat = z.infer<typeof TableSeat>;
  *     hand of every dogfood room, net of their losses.
  */
 export const Me = z.object({
+  name: z.string().nullable(),
   balance: z.int(),
   kind: z.string().nullable(),
   seats: z.array(TableSeat),
@@ -895,6 +900,38 @@ export const Odds = z.object({
   streets: z.array(StreetOdds),
 });
 export type Odds = z.infer<typeof Odds>;
+
+/**
+ * A room played for chips that the player may allow dogfooding at.
+ *
+ * Attributes:
+ *   code: The room's code.
+ *   opponents: The names of everyone else who played or sits there, the
+ *     first to arrive first; null for an account without a name.
+ *   allowed: Whether the player allows dogfooding there.
+ */
+export const Origin = z.object({
+  code: z.string(),
+  opponents: z.array(z.string().nullable()),
+  allowed: z.boolean(),
+});
+export type Origin = z.infer<typeof Origin>;
+
+/**
+ * Everything about dogfood for the signed-in player.
+ *
+ * Attributes:
+ *   winnings: Their net dogfood chips over every finished dogfood hand.
+ *   tables: The dogfood tables they sit at, the earliest first.
+ *   origins: The rooms played for chips where they played a hand, the latest
+ *     played first, at most `ORIGINS_SHOWN`.
+ */
+export const Panel = z.object({
+  winnings: z.int(),
+  tables: z.array(TableSeat),
+  origins: z.array(Origin),
+});
+export type Panel = z.infer<typeof Panel>;
 
 /**
  * Plays a move by what it does, as a person or an LLM names it.
@@ -1016,6 +1053,7 @@ export const ResponseBody = z.union([
   Me,
   Accounts,
   RoomView,
+  Panel,
   Turn,
   Odds,
 ]);
